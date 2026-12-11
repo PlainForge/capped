@@ -62,7 +62,7 @@ npm run deploy
 
 #### From GitHub (deploy pipeline)
 
-`.github/workflows/deploy.yml` runs the rules tests and then `npm run deploy`. Start it by hand: **Actions → Deploy → Run workflow** on `main` (it won't deploy other branches).
+`.github/workflows/deploy.yml` runs the rules tests and then `npm run deploy` on every push to `main`. You can also start it by hand: **Actions → Deploy → Run workflow** on `main` (it won’t deploy other branches). If the rules tests fail, nothing is deployed.
 
 One-time setup:
 

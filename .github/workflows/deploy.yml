@@ -1,5 +1,6 @@
 # Deploys Capped to Firebase (hosting, Firestore rules and indexes) with `npm run deploy`.
-# Run it from the repository's Actions tab: "Deploy" > "Run workflow" (main branch only).
+# It runs on every push to main, and can also be run by hand from the repository's Actions tab:
+# "Deploy" > "Run workflow" (main branch only).
 #
 # One-time setup: add a repository secret named FIREBASE_SERVICE_ACCOUNT holding the JSON key of
 # a Google Cloud service account for the capped-budget project with the roles
@@ -7,6 +8,8 @@
 name: Deploy
 
 on:
+  push:
+    branches: [main]
   workflow_dispatch:
 
 # One deploy at a time; a second run waits for the first instead of racing it.
