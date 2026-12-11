@@ -1,0 +1,146 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function groupPath(gid) {
+      return /databases/$(database)/documents/groups/$(gid);
+    }
+
+    function isGroupMember(gid) {
+      return signedIn() && request.auth.uid in get(groupPath(gid)).data.members;
+    }
+
+    function isGroupOwner(gid) {
+      return signedIn() && get(groupPath(gid)).data.ownerId == request.auth.uid;
+    }
+
+    // Any signed-in user can read profiles (to show group member names and photos).
+    match /users/{uid} {
+      allow read: if signedIn();
+      allow write: if signedIn() && request.auth.uid == uid;
+
+      // Private settings (profile income). Only the user can see these.
+      match /private/{docId} {
+        allow read, write: if signedIn() && request.auth.uid == uid;
+      }
+    }
+
+    // Join codes map a short code to a group. Readable by code only (no listing).
+    match /joinCodes/{code} {
+      allow get: if signedIn();
+      allow list: if false;
+      allow create: if signedIn()
+        && getAfter(groupPath(request.resource.data.groupId)).data.ownerId == request.auth.uid
+        && getAfter(groupPath(request.resource.data.groupId)).data.code == code;
+      allow update: if isGroupOwner(resource.data.groupId)
+        && request.resource.data.groupId == resource.data.groupId;
+      allow delete: if signedIn()
+        && (!exists(groupPath(resource.data.groupId)) || isGroupOwner(resource.data.groupId));
+    }
+
+    match /groups/{gid} {
+      function isOwner() {
+        return request.auth.uid == resource.data.ownerId;
+      }
+
+      function isMember() {
+        return request.auth.uid in resource.data.members;
+      }
+
+      function unchanged(field) {
+        return request.resource.data[field] == resource.data[field];
+      }
+
+      function leavingSelf() {
+        return request.resource.data.members.toSet()
+          == resource.data.members.toSet().difference([request.auth.uid].toSet());
+      }
+
+      // A non-member adds only themselves, after writing a join ticket in the same batch.
+      // The ticket's own rule checks the group password.
+      function joining() {
+        return !isMember()
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['members'])
+          && request.resource.data.members.toSet()
+             == resource.data.members.toSet().union([request.auth.uid].toSet())
+          && request.resource.data.members.size() == resource.data.members.size() + 1
+          && request.resource.data.members.size() <= resource.data.maxMembers
+          && getAfter(/databases/$(database)/documents/groups/$(gid)/joins/$(request.auth.uid)).data.at == request.time;
+      }
+
+      allow read: if signedIn() && isMember();
+
+      allow create: if signedIn()
+        && request.resource.data.ownerId == request.auth.uid
+        && request.resource.data.members == [request.auth.uid]
+        && request.resource.data.maxMembers is int
+        && request.resource.data.maxMembers >= 1
+        && request.resource.data.maxMembers <= 20;
+
+      allow update: if signedIn() && (
+        (isOwner()
+          && unchanged('ownerId') && unchanged('code')
+          && resource.data.ownerId in request.resource.data.members
+          && request.resource.data.maxMembers is int
+          && request.resource.data.maxMembers >= request.resource.data.members.size()
+          && request.resource.data.maxMembers <= 20)
+        || (isMember() && !isOwner()
+          && request.resource.data.diff(resource.data).affectedKeys()
+               .hasOnly(['name', 'currency', 'timeframe', 'periodStartAt', 'resetAt', 'archivedUntil', 'incomes', 'profileIncomes', 'members', 'updatedAt'])
+          && (unchanged('members') || leavingSelf()))
+        || joining()
+      );
+
+      allow delete: if signedIn() && isOwner();
+
+      // Owner-only. Holds the hashed join password ('' when there is none).
+      match /secret/{docId} {
+        allow create: if signedIn() && getAfter(groupPath(gid)).data.ownerId == request.auth.uid;
+        allow read, update, delete: if isGroupOwner(gid);
+      }
+
+      // Join tickets. Creating one proves the caller knows the password.
+      match /joins/{uid} {
+        function passwordOk() {
+          let hash = get(/databases/$(database)/documents/groups/$(gid)/secret/config).data.passwordHash;
+          return hash == '' || request.resource.data.passwordHash == hash;
+        }
+        allow read, delete: if isGroupOwner(gid);
+        allow create, update: if signedIn()
+          && request.auth.uid == uid
+          && request.resource.data.at == request.time
+          && passwordOk();
+      }
+
+      match /categories/{cid} {
+        allow read, write: if isGroupMember(gid);
+      }
+
+      // Saved budget cycles (records). Any member can save one; only the host can delete.
+      match /periods/{pid} {
+        allow read: if isGroupMember(gid);
+        allow create, update: if isGroupMember(gid)
+          && request.resource.data.start is timestamp
+          && request.resource.data.end is timestamp
+          && request.resource.data.spent is number
+          && request.resource.data.savedBy == request.auth.uid;
+        allow delete: if isGroupOwner(gid);
+      }
+
+      match /transactions/{tid} {
+        allow read: if isGroupMember(gid);
+        allow create: if isGroupMember(gid)
+          && request.resource.data.uid == request.auth.uid
+          && request.resource.data.amount is number
+          && request.resource.data.createdAt is timestamp;
+        allow delete: if isGroupMember(gid)
+          && (resource.data.uid == request.auth.uid || isGroupOwner(gid));
+      }
+    }
+  }
+}

@@ -1,0 +1,41 @@
+import { RecaptchaVerifier } from 'firebase/auth';
+import { auth } from '../firebase';
+
+function isDark() {
+  const forced = document.documentElement.dataset.theme;
+  if (forced) return forced === 'dark';
+  return window.matchMedia('(prefers-color-scheme: dark)').matches;
+}
+
+// Renders a visible reCAPTCHA checkbox inside `container`. Returns a cleanup function.
+export function mountRecaptcha(container, { onSolved, onExpired, onReady }) {
+  const el = document.createElement('div');
+  container.appendChild(el);
+  const verifier = new RecaptchaVerifier(auth, el, {
+    size: 'normal',
+    theme: isDark() ? 'dark' : 'light',
+    callback: onSolved,
+    'expired-callback': onExpired,
+  });
+  let alive = true;
+  verifier
+    .render()
+    .then(() => alive && onReady(verifier))
+    .catch(() => {});
+  return () => {
+    alive = false;
+    try {
+      verifier.clear();
+    } catch {
+      /* already cleared */
+    }
+    el.remove();
+  };
+}
+
+export function normalizePhone(countryCode, number) {
+  const cc = String(countryCode).replace(/[^\d]/g, '');
+  const n = String(number).replace(/[^\d]/g, '');
+  if (String(number).trim().startsWith('+')) return `+${n}`;
+  return `+${cc}${n}`;
+}
