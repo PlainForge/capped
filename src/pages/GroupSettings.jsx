@@ -384,10 +384,7 @@ export default function GroupSettings() {
         )}
       </section>
 
-      <section className="section">
-        <h2>Your income</h2>
-        <IncomeEditor group={group} uid={user.uid} onError={setError} />
-      </section>
+      <IncomeEditor group={group} uid={user.uid} onError={setError} />
 
       <section className="section">
         <h2>Activity {tf.current.toLowerCase()}</h2>
@@ -634,60 +631,101 @@ function IncomeEditor({ group, uid, onError }) {
   const saved = own ? String(group.incomes[uid]) : '';
   const [value, setValue] = useState(saved);
   const [editing, setEditing] = useState(false);
+  const [busy, setBusy] = useState(false);
   useEffect(() => setValue(saved), [saved]);
   const tf = timeframeInfo(group.timeframe);
   const currency = group.currency || 'USD';
-  const baseText = base ? `${formatMoney(base.amount, currency)} ${INCOME_PERIODS.find((p) => p.value === base.per)?.label || 'per month'}` : '';
+  const basePer = INCOME_PERIODS.find((p) => p.value === base?.per)?.label || 'per month';
+  // Only spell out the profile amount when it's for a different period than the group's.
+  const baseText =
+    base && roundMoney(base.amount) !== roundMoney(fromProfile) ? ` · ${formatMoney(base.amount, currency)} ${basePer}` : '';
 
-  const save = (amount) =>
-    setIncome(group.id, uid, amount)
+  const save = (amount) => {
+    setBusy(true);
+    return setIncome(group.id, uid, amount)
       .then(() => setEditing(false))
-      .catch((err) => onError(friendlyError(err)));
+      .catch((err) => onError(friendlyError(err)))
+      .finally(() => setBusy(false));
+  };
+  const amount = own ? Number(group.incomes[uid]) : fromProfile;
+  const open = editing || (!own && !base);
 
-  if (base && !own && !editing) {
-    return (
-      <div className="income-card">
-        <div>
-          <small>From your profile ({baseText})</small>
-          <strong>
-            {formatMoney(fromProfile, currency)} <span className="muted">{tf.per}</span>
-          </strong>
-        </div>
-        <button className="btn small" onClick={() => setEditing(true)}>
-          Use a different amount
-        </button>
-      </div>
-    );
-  }
-
-  const dirty = roundMoney(value) !== roundMoney(saved) || (!own && value !== '');
   return (
-    <form
-      className="inline-form"
-      onSubmit={(e) => {
-        e.preventDefault();
-        save(value === '' ? null : roundMoney(value));
-      }}
-    >
-      <Field
-        label={`Your income in this group ${tf.per}`}
-        hint={
-          base
-            ? `Only used in this group. Your profile income works out to ${formatMoney(fromProfile, currency)} ${tf.per}.`
-            : 'Added to everyone else’s for the group total. Set it in Profile to use it in every group.'
-        }
-      >
-        <MoneyInput symbol={currencySymbol(currency)} value={value} onChange={(e) => setValue(cleanAmount(e.target.value))} />
-      </Field>
-      <div className="row-start">
-        {dirty && <button className="btn primary small">Save</button>}
-        {base && (own || editing) && (
-          <button type="button" className="btn small ghost" onClick={() => (own ? save(null) : setEditing(false))}>
-            Use my profile income
+    <section className="section income-section">
+      <div className="section-head">
+        <h2>Your income</h2>
+        {!open && (
+          <button className="pill-btn" onClick={() => setEditing(true)}>
+            <Icon name="pencil" size={16} /> Change
           </button>
         )}
       </div>
-    </form>
+
+      {open ? (
+        <form
+          className="income-edit"
+          onSubmit={(e) => {
+            e.preventDefault();
+            const v = roundMoney(value);
+            if (v > 0) save(v);
+          }}
+        >
+          <label className="field-label" htmlFor="group-income">
+            Only in this group, {tf.per}
+          </label>
+          <div className="income-edit-row">
+            <MoneyInput
+              id="group-income"
+              symbol={currencySymbol(currency)}
+              value={value}
+              autoFocus={editing}
+              placeholder={fromProfile ? String(roundMoney(fromProfile)) : '0'}
+              onChange={(e) => setValue(cleanAmount(e.target.value))}
+            />
+            <button className="btn primary" disabled={busy || !(roundMoney(value) > 0)}>
+              Save
+            </button>
+          </div>
+          <div className="income-edit-foot">
+            {base ? (
+              <span className="field-hint">Profile: {formatMoney(fromProfile, currency)} {tf.per}</span>
+            ) : (
+              <span className="field-hint">Set it in Profile to use it in every group.</span>
+            )}
+            {base && (
+              <button type="button" className="pill-btn quiet" disabled={busy} onClick={() => (own ? save(null) : setEditing(false))}>
+                {own ? 'Use profile' : 'Cancel'}
+              </button>
+            )}
+            {!base && own && editing && (
+              <button type="button" className="pill-btn quiet" onClick={() => { setValue(saved); setEditing(false); }}>
+                Cancel
+              </button>
+            )}
+          </div>
+        </form>
+      ) : (
+        <div className="income-card">
+          <strong>
+            {formatMoney(amount, currency)} <span>{tf.per}</span>
+          </strong>
+          <small>
+            {own ? (
+              <>
+                <span className="income-tag">This group only</span>
+                {base && (
+                  <button className="link-btn" disabled={busy} onClick={() => save(null)}>
+                    Use profile ({formatMoney(fromProfile, currency)})
+                  </button>
+                )}
+              </>
+            ) : (
+              <>From your profile{baseText}</>
+            )}
+          </small>
+        </div>
+      )}
+    </section>
   );
 }
 

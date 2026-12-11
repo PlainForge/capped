@@ -8,9 +8,8 @@
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <link rel="manifest" href="/manifest.webmanifest" />
-    <!-- Home screen web app on iOS: the page starts below the status bar, which iOS paints in the theme color.
-         (black-translucent put the page under the status bar, where iOS blurs whatever is there: the header and
-         the reCAPTCHA popup.) -->
+    <!-- Home screen web app on iOS: the page starts below the status bar ("default"; black-translucent always
+         gets iOS 26's blur over the top of the page). The status bar takes the color of .ios-top-edge. -->
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-title" content="Capped" />
@@ -27,6 +26,8 @@
     </script>
   </head>
   <body>
+    <!-- Tells iOS home screen apps the top edge is solid, so iOS doesn't blur the top of the page. See .ios-top-edge. -->
+    <div class="ios-top-edge" aria-hidden="true"></div>
     <div id="root"></div>
     <script type="module" src="/src/main.jsx"></script>
   </body>

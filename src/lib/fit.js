@@ -6,7 +6,21 @@ const typing = () => {
   return el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA');
 };
 
-const tooTall = (el) => Boolean(el) && el.getBoundingClientRect().height > window.innerHeight + 0.5 && !typing();
+// The screen height the page must fit: the small viewport (100svh), measured with a hidden probe.
+// Unlike window.innerHeight (and dvh), it stays the same while a mobile browser's toolbar shrinks
+// and grows on scroll, so a scroll gesture can't push the page to a smaller level.
+let probe;
+function screenHeight() {
+  if (!probe) {
+    probe = document.createElement('div');
+    probe.setAttribute('aria-hidden', 'true');
+    probe.style.cssText = 'position:fixed;top:0;left:0;width:0;height:100vh;height:100svh;visibility:hidden;pointer-events:none';
+    document.body.appendChild(probe);
+  }
+  return probe.offsetHeight || window.innerHeight;
+}
+
+const tooTall = (el) => Boolean(el) && el.getBoundingClientRect().height > screenHeight() + 0.5 && !typing();
 
 // Keeps a full-height page on one screen. Returns [level, ref]: put the ref on the page element.
 // The level runs from 0 (roomy) to max (tightest). Whenever the window changes size or the page's
@@ -36,9 +50,9 @@ export function useFitToScreen(max = 3, key) {
         setTick((t) => t + 1);
       });
     };
-    let size = `${window.innerWidth}x${window.innerHeight}`;
+    let size = `${window.innerWidth}x${screenHeight()}`;
     const onResize = () => {
-      const next = `${window.innerWidth}x${window.innerHeight}`;
+      const next = `${window.innerWidth}x${screenHeight()}`;
       if (next === size) return;
       size = next;
       refit();
