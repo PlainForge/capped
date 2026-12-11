@@ -4,12 +4,9 @@ import { Timestamp } from 'firebase/firestore';
 import { useAuth } from '../context/AuthContext';
 import { useGroups } from '../context/GroupsContext';
 import {
-  deleteCategory,
   deleteGroup,
-  deleteTransaction,
   removeMember,
   renameGroup,
-  saveCategory,
   setGroupPassword,
   setIncome,
   updateGroup,
@@ -20,10 +17,11 @@ import { chooseResetDate, saveAndReset } from '../lib/records';
 import { cleanAmount, currencySymbol, formatMoney, roundMoney } from '../lib/money';
 import { defaultResetDate, isCustomPeriod, periodEnd, periodStart, startOfDay, timeframeInfo, toDate } from '../lib/period';
 import { groupIncome, hasOwnIncome, INCOME_PERIODS, scaleIncome } from '../lib/income';
-import { categoryVars, DEFAULT_ICON, DEFAULT_ICON_COLOR, guessStyle } from '../lib/categoryStyle';
-import { categoryFor, FLEX_ID, flexCategory, spendingByCategory, totalSpent as sumSpent } from '../lib/flex';
+import { categoryVars } from '../lib/categoryStyle';
+import { FLEX_ID, flexCategory, spendingByCategory, totalSpent as sumSpent } from '../lib/flex';
 import { CURRENCY_OPTIONS, TIMEFRAME_OPTIONS } from '../lib/options';
 import { friendlyError } from '../lib/util';
+import { usePane } from '../lib/pane';
 import { Field, MoneyInput } from '../components/Field';
 import Select from '../components/Select';
 import Page from '../components/Page';
@@ -36,11 +34,14 @@ import Menu, { MenuItem } from '../components/Menu';
 import { useDialog } from '../components/Dialog';
 import CategoryIcon from '../components/CategoryIcon';
 import CategoryHistory from '../components/CategoryHistory';
-import StylePicker from '../components/StylePicker';
+import CategoryEditor from '../components/CategoryEditor';
+import GroupActivity from '../components/GroupActivity';
 import ResetDateCard from '../components/ResetDateCard';
 
 export default function GroupSettings() {
-  const { groupId } = useParams();
+  const params = useParams();
+  const pane = usePane();
+  const groupId = pane?.groupId || params.groupId;
   const { user, profile } = useAuth();
   const groups = useGroups();
   const navigate = useNavigate();
@@ -58,6 +59,8 @@ export default function GroupSettings() {
   const [editing, setEditing] = useState(null); // category being edited, or {} for new
   const [viewing, setViewing] = useState(null); // category id whose history is open
   const [peopleOpen, setPeopleOpen] = useState(false);
+  const [activityOpen, setActivityOpen] = useState(false);
+  const closeActivity = useCallback(() => setActivityOpen(false), []);
   const [passwordOpen, setPasswordOpen] = useState(false);
   const closePassword = useCallback(() => setPasswordOpen(false), []);
   const [resetPickerOpen, setResetPickerOpen] = useState(false);
@@ -171,10 +174,14 @@ export default function GroupSettings() {
   return (
     <Page className="settings-page">
       <header className="topbar sticky">
-        <button className="nav-pill" onClick={back}>
-          <Icon name="left" size={20} />
-          <span>Spending</span>
-        </button>
+        {pane ? (
+          <span />
+        ) : (
+          <button className="nav-pill" onClick={back}>
+            <Icon name="left" size={20} />
+            <span>Spending</span>
+          </button>
+        )}
         <span className="topbar-title">
           <small>Group settings</small>
           <span>{group.name}</span>
@@ -386,56 +393,21 @@ export default function GroupSettings() {
 
       <IncomeEditor group={group} uid={user.uid} onError={setError} />
 
-      <section className="section">
-        <h2>Activity {tf.current.toLowerCase()}</h2>
-        {!transactions?.length ? (
-          <p className="muted">Nothing spent yet {tf.current.toLowerCase()}.</p>
-        ) : (
-          <ul className="list">
-            {transactions.slice(0, 50).map((t) => {
-              const c = categoryFor(t, flex ? [...categories, flex] : categories);
-              const canDelete = t.uid === user.uid || isOwner;
-              return (
-                <li key={t.id} className="list-row static">
-                  <CategoryIcon category={c} size={36} />
-                  <span className="list-main">
-                    <strong>{c?.name || 'Deleted category'}</strong>
-                    <small>
-                      {t.uid === user.uid ? 'You' : people[t.uid]?.name || 'Member'} ·{' '}
-                      {toDate(t.createdAt)?.toLocaleString(undefined, {
-                        month: 'short',
-                        day: 'numeric',
-                        hour: 'numeric',
-                        minute: '2-digit',
-                      })}
-                    </small>
-                  </span>
-                  <span className="list-side">
-                    <strong>−{formatMoney(t.amount, currency)}</strong>
-                  </span>
-                  {canDelete && (
-                    <button
-                      className="icon-btn small"
-                      aria-label="Delete this entry"
-                      onClick={async () => {
-                        const ok = await ask({
-                          title: 'Delete this entry?',
-                          message: `${formatMoney(t.amount, currency)} goes back to ${c?.name || 'its category'}.`,
-                          confirmLabel: 'Delete',
-                          danger: true,
-                        });
-                        if (ok) act(() => deleteTransaction(group.id, t.id));
-                      }}
-                    >
-                      <Icon name="trash" size={18} />
-                    </button>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
-        )}
-      </section>
+      {/* This period's spending, in a sheet. */}
+      <button className="records-link" onClick={() => setActivityOpen(true)}>
+        <span className="section-icon">
+          <Icon name="receipt" size={20} />
+        </span>
+        <span className="records-link-text">
+          <strong>Activity {tf.current.toLowerCase()}</strong>
+          <small>
+            {!transactions?.length
+              ? `Nothing spent yet ${tf.current.toLowerCase()}`
+              : `${transactions.length} ${transactions.length === 1 ? 'entry' : 'entries'} · ${formatMoney(sumSpent(transactions), currency)} spent`}
+          </small>
+        </span>
+        <Icon name="right" size={20} />
+      </button>
 
       <Sheet open={resetPickerOpen} onClose={closeResetPicker} title="Reset the budget on">
         <p className="muted small-text">On this day every category goes back to its full budget.</p>
@@ -474,6 +446,17 @@ export default function GroupSettings() {
         )}
       </Sheet>
 
+      <Sheet open={activityOpen} onClose={closeActivity} title={`Activity ${tf.current.toLowerCase()}`}>
+        {activityOpen && (
+          <GroupActivity
+            group={group}
+            transactions={transactions}
+            categories={flex ? [...(categories || []), flex] : categories || []}
+            people={people}
+            onError={setError}
+          />
+        )}
+      </Sheet>
       <Sheet open={peopleOpen} onClose={closePeople} title="Members">
         <PeopleEditor group={group} people={people} isOwner={isOwner} act={act} />
       </Sheet>
@@ -795,107 +778,6 @@ function PasswordEditor({ group, onDone, onError }) {
       {group.hasPassword && (
         <button type="button" className="btn ghost danger" disabled={busy} onClick={remove}>
           Remove password
-        </button>
-      )}
-    </form>
-  );
-}
-
-function CategoryEditor({ group, category, periodLabel, onDone }) {
-  const ask = useDialog();
-  const [name, setName] = useState(category.name || '');
-  const [budget, setBudget] = useState(category.budget ? String(category.budget) : '');
-  const [description, setDescription] = useState(category.description || '');
-  const [style, setStyle] = useState({
-    icon: category.icon || DEFAULT_ICON,
-    iconColor: category.iconColor || DEFAULT_ICON_COLOR,
-    color: category.color || null,
-  });
-  const [styleTouched, setStyleTouched] = useState(Boolean(category.id));
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
-  const currency = group.currency || 'USD';
-
-  async function run(fn) {
-    setBusy(true);
-    setError('');
-    try {
-      await fn();
-      onDone();
-    } catch (err) {
-      setError(friendlyError(err));
-      setBusy(false);
-    }
-  }
-
-  const preview = { ...style, name };
-
-  return (
-    <form
-      className="stack"
-      onSubmit={(e) => {
-        e.preventDefault();
-        run(() => saveCategory(group.id, { id: category.id, name, budget: roundMoney(budget), description, ...style }));
-      }}
-    >
-      <div className="cat-preview" style={categoryVars(preview)}>
-        <CategoryIcon category={preview} size={48} />
-        <span>
-          <strong>{name.trim() || 'Category name'}</strong>
-          <small>
-            {formatMoney(roundMoney(budget), currency)} {periodLabel}
-          </small>
-        </span>
-      </div>
-      <Field label="Name">
-        <input
-          className="input"
-          value={name}
-          maxLength={30}
-          placeholder="e.g. Groceries"
-          onChange={(e) => {
-            setName(e.target.value);
-            if (!styleTouched) {
-              const guess = guessStyle(e.target.value);
-              setStyle((s) => ({ ...s, ...(guess || { icon: DEFAULT_ICON, iconColor: DEFAULT_ICON_COLOR }) }));
-            }
-          }}
-          autoFocus={!category.id}
-        />
-      </Field>
-      <Field label={`Budget ${periodLabel}`} hint="Shared by everyone in the group.">
-        <MoneyInput symbol={currencySymbol(currency)} value={budget} onChange={(e) => setBudget(cleanAmount(e.target.value))} />
-      </Field>
-      <Field label="Description (optional)">
-        <textarea className="input" rows={2} maxLength={120} value={description} onChange={(e) => setDescription(e.target.value)} />
-      </Field>
-      <StylePicker
-        {...style}
-        onChange={(patch) => {
-          setStyleTouched(true);
-          setStyle((s) => ({ ...s, ...patch }));
-        }}
-      />
-      {error && <p className="error">{error}</p>}
-      <button className="btn primary" disabled={busy || !name.trim()}>
-        {category.id ? 'Save changes' : 'Add category'}
-      </button>
-      {category.id && (
-        <button
-          type="button"
-          className="btn ghost danger"
-          disabled={busy}
-          onClick={async () => {
-            const ok = await ask({
-              title: `Delete ${category.name}?`,
-              message: 'Its past spending stays in the activity list.',
-              confirmLabel: 'Delete category',
-              danger: true,
-            });
-            if (ok) run(() => deleteCategory(group.id, category.id));
-          }}
-        >
-          Delete category
         </button>
       )}
     </form>

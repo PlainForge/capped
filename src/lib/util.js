@@ -60,7 +60,8 @@ export function friendlyError(err) {
     'auth/invalid-app-credential':
       'Firebase rejected the “I’m not a robot” check for this site. On localhost, use test mode (see README). Otherwise tick it again and resend.',
     'auth/unauthorized-domain': 'This address isn’t allowed to sign in. Add it under Firebase Authentication → Settings → Authorized domains.',
-    'auth/operation-not-allowed': 'Texts to this country aren’t turned on for this app yet.',
+    'auth/operation-not-allowed':
+      'Firebase won’t send to this number. Either phone sign-in is off (Authentication → Sign-in method → Phone → Enable), or the SMS region policy doesn’t allow this country (Authentication → Settings → SMS region policy). Test numbers need both too.',
     'auth/billing-not-enabled': 'SMS sign-in needs billing enabled on the Firebase project (Blaze plan).',
     'auth/quota-exceeded': 'Too many texts were sent today. Try again later.',
     'permission-denied': 'You don’t have permission to do that.',

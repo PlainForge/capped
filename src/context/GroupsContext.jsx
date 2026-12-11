@@ -15,10 +15,15 @@ export function GroupsProvider({ children }) {
       return undefined;
     }
     const q = query(collection(db, 'groups'), where('members', 'array-contains', user.uid));
+    let previous = new Map();
     return onSnapshot(
       q,
       (snap) => {
-        const list = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+        // Groups that didn't change keep the same object, so pages built from them don't redo
+        // their work (or re-run their effects) when some other group changes.
+        const changed = new Set(snap.docChanges().map((c) => c.doc.id));
+        const list = snap.docs.map((d) => (!changed.has(d.id) && previous.get(d.id)) || { id: d.id, ...d.data() });
+        previous = new Map(list.map((g) => [g.id, g]));
         list.sort((a, b) => (a.createdAt?.toMillis?.() ?? Infinity) - (b.createdAt?.toMillis?.() ?? Infinity));
         setGroups(list);
       },

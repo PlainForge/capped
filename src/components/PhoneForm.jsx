@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { mountRecaptcha, normalizePhone } from '../lib/phone';
+import { emulatorCode, mountRecaptcha, normalizePhone } from '../lib/phone';
+import { devAuthMode, devAuthSwitch } from '../config';
 import { friendlyError } from '../lib/util';
 
 // Two-step phone verification UI. `send(phone, verifier)` must resolve once the SMS is sent,
@@ -15,6 +16,7 @@ export default function PhoneForm({ send, verify, sendLabel = 'Send code', verif
   const [verifier, setVerifier] = useState(null);
   const [solved, setSolved] = useState(false);
   const [captchaKey, setCaptchaKey] = useState(0); // bump to get a fresh reCAPTCHA
+  const [devCode, setDevCode] = useState(null); // emulators only: the code it "texted"
 
   useEffect(() => {
     if (sentTo || !captchaBox.current) return undefined;
@@ -46,8 +48,16 @@ export default function PhoneForm({ send, verify, sendLabel = 'Send code', verif
       try {
         await send(phone, verifier);
         setSentTo(phone);
+        setDevCode(null);
+        emulatorCode(phone).then(setDevCode);
       } catch (err) {
         setCaptchaKey((k) => k + 1); // a reCAPTCHA token can only be used once
+        // Local test mode refuses any number that isn't one of the console's test numbers.
+        if (devAuthSwitch && devAuthMode() === 'test' && err?.code === 'auth/captcha-check-failed') {
+          throw new Error(
+            'Test mode only accepts the test numbers set in the Firebase console (Authentication → Sign-in method → Phone). Switch to “Real texts” above to use a real number.',
+          );
+        }
         throw err;
       }
     });
@@ -76,6 +86,14 @@ export default function PhoneForm({ send, verify, sendLabel = 'Send code', verif
             autoFocus
           />
         </label>
+        {devCode && (
+          <p className="notice banner dev-code">
+            Emulator code: <strong>{devCode}</strong>
+            <button type="button" className="pill-btn" onClick={() => setCode(devCode)}>
+              Fill in
+            </button>
+          </p>
+        )}
         {error && <p className="error">{error}</p>}
         <button className="btn primary" disabled={busy || code.length < 6}>
           {busy ? 'Checking…' : verifyLabel}

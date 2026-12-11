@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
+import { usePane } from '../lib/pane';
+import { useFitToScreen } from '../lib/fit';
 import { PhoneAuthProvider, signOut, updatePhoneNumber } from 'firebase/auth';
 import { auth } from '../firebase';
 import { useAuth } from '../context/AuthContext';
@@ -43,6 +45,9 @@ export default function UserSettings() {
   const groups = useGroups();
   const navigate = useNavigate();
   const { state } = useLocation();
+  const pane = usePane();
+  // As a column on a big screen, the page tightens step by step until it fits without scrolling.
+  const [fit, fitRef] = useFitToScreen(3, pane ? 'pane' : 'page');
   const fileRef = useRef(null);
   const [name, setName] = useState(profile.name);
   const [editingName, setEditingName] = useState(false);
@@ -90,18 +95,22 @@ export default function UserSettings() {
   }
 
   return (
-    <Page className="settings-page">
+    <Page className="settings-page profile-page" {...(pane ? { ref: fitRef, 'data-fit': fit } : {})}>
       <header className="topbar sticky">
-        <span />
+        <button className="pill-btn quiet signout-pill" onClick={() => signOut(auth)}>
+          <Icon name="logout" size={16} /> Sign out
+        </button>
         <span className="topbar-title">
           <small>Your account</small>
           <span>Profile & app</span>
         </span>
         <div className="topbar-end">
-          <button className="nav-pill" onClick={back}>
-            <span>Spending</span>
-            <Icon name="right" size={20} />
-          </button>
+          {!pane && (
+            <button className="nav-pill" onClick={back}>
+              <span>Spending</span>
+              <Icon name="right" size={20} />
+            </button>
+          )}
         </div>
       </header>
 
@@ -198,7 +207,7 @@ export default function UserSettings() {
       <section className="section">
         <SectionTitle icon="sliders" title="App settings" sub="Saved to your account on every device" />
         <div className="field">
-          <span className="field-label">Appearance</span>
+          <span className="field-label theme-picker-label">Appearance</span>
           {/* One track; the highlight slides under whichever option is chosen. */}
           <div
             className="theme-picker"
@@ -256,10 +265,6 @@ export default function UserSettings() {
         )}
       </section>
 
-      <button className="signout-btn" onClick={() => signOut(auth)}>
-        <Icon name="logout" size={20} />
-        Sign out
-      </button>
       <p className="app-foot">Capped · spend less than you planned</p>
 
       <Sheet open={phoneOpen} onClose={() => setPhoneOpen(false)} title="Change phone number">

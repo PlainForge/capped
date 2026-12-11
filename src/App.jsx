@@ -1,17 +1,21 @@
+import { lazy, Suspense } from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { GroupsProvider, useGroups } from './context/GroupsContext';
 import Loader from './components/Loader';
 import { DialogProvider } from './components/Dialog';
-import Login from './pages/Login';
-import Welcome from './pages/Welcome';
-import CreateGroup from './pages/CreateGroup';
-import JoinGroup from './pages/JoinGroup';
 import Spend from './pages/Spend';
 import GroupSettings from './pages/GroupSettings';
 import UserSettings from './pages/UserSettings';
-import IncomeSetup from './pages/IncomeSetup';
-import Records from './pages/Records';
+
+// Pages most visits never open load on demand, so the everyday ones start sooner.
+const Login = lazy(() => import('./pages/Login'));
+const Welcome = lazy(() => import('./pages/Welcome'));
+const IncomeSetup = lazy(() => import('./pages/IncomeSetup'));
+const CreateGroup = lazy(() => import('./pages/CreateGroup'));
+const JoinGroup = lazy(() => import('./pages/JoinGroup'));
+const Records = lazy(() => import('./pages/Records'));
+import Workspace from './components/Workspace';
 import { useFinance } from './lib/hooks';
 
 function Home() {
@@ -34,6 +38,14 @@ function IncomeGate({ children }) {
 }
 
 function Gate() {
+  return (
+    <Suspense fallback={<Loader />}>
+      <GateInner />
+    </Suspense>
+  );
+}
+
+function GateInner() {
   const { user, profile } = useAuth();
   if (user === undefined || (user && !profile)) return <Loader />;
   if (!user) return <Login />;
@@ -46,10 +58,13 @@ function Gate() {
           <Route path="/new" element={<CreateGroup />} />
           <Route path="/join" element={<JoinGroup />} />
           <Route path="/join/:code" element={<JoinGroup />} />
-          <Route path="/g/:groupId" element={<Spend />} />
-          <Route path="/g/:groupId/settings" element={<GroupSettings />} />
+          {/* Big screens show these three side by side (Workspace); smaller ones one at a time. */}
+          <Route element={<Workspace />}>
+            <Route path="/g/:groupId" element={<Spend />} />
+            <Route path="/g/:groupId/settings" element={<GroupSettings />} />
+            <Route path="/me" element={<UserSettings />} />
+          </Route>
           <Route path="/g/:groupId/records" element={<Records />} />
-          <Route path="/me" element={<UserSettings />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </IncomeGate>

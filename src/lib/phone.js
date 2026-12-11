@@ -1,5 +1,23 @@
 import { RecaptchaVerifier } from 'firebase/auth';
-import { auth } from '../firebase';
+import { auth, emulatorHost } from '../firebase';
+import { firebaseConfig, useEmulators } from '../config';
+
+// Emulators only: the code the Auth emulator "texted" to this number (it sends no real text).
+export async function emulatorCode(phone) {
+  if (!useEmulators) return null;
+  const url = `http://${emulatorHost}:9099/emulator/v1/projects/${firebaseConfig.projectId}/verificationCodes`;
+  for (let i = 0; i < 10; i += 1) {
+    try {
+      const { verificationCodes = [] } = await (await fetch(url)).json();
+      const hit = verificationCodes.filter((v) => v.phoneNumber === phone).pop();
+      if (hit) return hit.code;
+    } catch {
+      /* emulator not reachable yet */
+    }
+    await new Promise((r) => setTimeout(r, 300));
+  }
+  return null;
+}
 
 function isDark() {
   const forced = document.documentElement.dataset.theme;

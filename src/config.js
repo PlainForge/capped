@@ -1,8 +1,24 @@
 export const useEmulators = import.meta.env.VITE_USE_EMULATORS === 'true';
 
-// Dev only: skip the reCAPTCHA check so the Firebase console's test phone numbers work on localhost.
-// Real numbers will NOT receive texts while this is on.
-export const authTestMode = import.meta.env.DEV && import.meta.env.VITE_AUTH_TEST_MODE === 'true';
+// Local development only (never in a production build): how phone sign-in works.
+//   'test' - only the test phone numbers set in the Firebase console work; no text is sent and the
+//            reCAPTCHA is skipped (Firebase often rejects it on localhost).
+//   'real' - real numbers get a real text, after the reCAPTCHA. Firebase may refuse it on localhost.
+// Starts from VITE_AUTH_TEST_MODE; the switch on the sign-in page changes it and remembers it.
+// With the emulators (VITE_USE_EMULATORS=true) any number works and the code is shown on screen.
+export const devAuthSwitch = import.meta.env.DEV && !useEmulators;
+const AUTH_MODE_KEY = 'capped-dev-auth-mode';
+
+export function devAuthMode() {
+  if (!devAuthSwitch) return 'real';
+  const saved = localStorage.getItem(AUTH_MODE_KEY);
+  if (saved === 'test' || saved === 'real') return saved;
+  return import.meta.env.VITE_AUTH_TEST_MODE === 'true' ? 'test' : 'real';
+}
+
+export function saveDevAuthMode(mode) {
+  localStorage.setItem(AUTH_MODE_KEY, mode);
+}
 
 export const firebaseConfig = {
   apiKey: import.meta.env.VITE_FIREBASE_API_KEY || (useEmulators ? 'demo-key' : undefined),

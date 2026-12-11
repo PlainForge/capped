@@ -3,7 +3,8 @@ import { createPortal } from 'react-dom';
 import Icon from './Icon';
 import { useScrollLock } from '../lib/scrollLock';
 
-export default function Sheet({ open, onClose, title, children }) {
+// Without a title the sheet shows only its close button; pass label so screen readers still get a name.
+export default function Sheet({ open, onClose, title, label, children }) {
   useScrollLock(open);
   useEffect(() => {
     if (!open) return undefined;
@@ -20,11 +21,11 @@ export default function Sheet({ open, onClose, title, children }) {
         className="sheet"
         role="dialog"
         aria-modal="true"
-        aria-label={title}
+        aria-label={title || label}
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="sheet-head">
-          <h2>{title}</h2>
+        <div className={`sheet-head ${title ? '' : 'bare'}`}>
+          {title && <h2>{title}</h2>}
           <button className="icon-btn" onClick={onClose} aria-label="Close">
             <Icon name="close" />
           </button>

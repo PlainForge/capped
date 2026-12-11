@@ -10,6 +10,7 @@ import { groupIncome } from '../lib/income';
 import { categoryVars } from '../lib/categoryStyle';
 import { categoryFor, spendingByCategory, totalSpent as sumSpent, withFlex } from '../lib/flex';
 import { useFitToScreen } from '../lib/fit';
+import { usePane } from '../lib/pane';
 import { friendlyError } from '../lib/util';
 import Page from '../components/Page';
 import Icon from '../components/Icon';
@@ -21,17 +22,22 @@ import DatePicker from '../components/DatePicker';
 import CategoryIcon from '../components/CategoryIcon';
 import CategoryHistory from '../components/CategoryHistory';
 import MemberSpending from '../components/MemberSpending';
+import CategoryEditor from '../components/CategoryEditor';
 
 const reducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
 export default function Spend() {
-  const { groupId } = useParams();
+  const params = useParams();
+  const pane = usePane();
+  const groupId = pane?.groupId || params.groupId;
   const { user, profile } = useAuth();
   const groups = useGroups();
   const navigate = useNavigate();
   const location = useLocation();
   const [addOpen, setAddOpen] = useState(false);
   const closeAdd = useCallback(() => setAddOpen(false), []);
+  const [newCatOpen, setNewCatOpen] = useState(false);
+  const closeNewCat = useCallback(() => setNewCatOpen(false), []);
   const [memberUid, setMemberUid] = useState(null);
   const closeMember = useCallback(() => setMemberUid(null), []);
   const memberToast = useToast();
@@ -105,18 +111,26 @@ export default function Spend() {
   return (
     <Page className="spend" ref={fitRef} data-fit={fit}>
       <header className="topbar spend-topbar">
-        <Link className="nav-pill" to="/me" state={{ dir: 'left', from: location.pathname }} aria-label="Your profile and app settings">
-          <Icon name="left" size={20} />
-          <Avatar profile={profile} size={30} />
-          <span>Profile</span>
-        </Link>
-        <button className="add-btn" aria-label="Add or join a budget group" onClick={() => setAddOpen(true)}>
+        {pane ? (
+          <span />
+        ) : (
+          <Link className="nav-pill" to="/me" state={{ dir: 'left', from: location.pathname }} aria-label="Your profile and app settings">
+            <Icon name="left" size={20} />
+            <Avatar profile={profile} size={30} />
+            <span>Profile</span>
+          </Link>
+        )}
+        <button className="add-btn" aria-label="Add a category or a budget group" onClick={() => setAddOpen(true)}>
           <Icon name="plus" size={22} />
         </button>
-        <Link className="nav-pill" to={`/g/${group.id}/settings`} state={{ dir: 'right' }} aria-label="Group settings">
-          <span>Group settings</span>
-          <Icon name="right" size={20} />
-        </Link>
+        {pane ? (
+          <span />
+        ) : (
+          <Link className="nav-pill" to={`/g/${group.id}/settings`} state={{ dir: 'right' }} aria-label="Group settings">
+            <span>Group settings</span>
+            <Icon name="right" size={20} />
+          </Link>
+        )}
       </header>
 
       {/* The header stays put; only the page below it slides. */}
@@ -124,7 +138,7 @@ export default function Spend() {
 
       <div className="book">
         <div className="book-page" ref={pageRef} key={group.id}>
-          <SpendBody group={group} people={people} dateDisplay={profile.dateDisplay || 'both'} />
+          <SpendBody group={group} people={people} dateDisplay={profile.dateDisplay || 'both'} onAddCategory={() => setNewCatOpen(true)} />
         </div>
         <div className="leaf-layer" ref={layerRef} aria-hidden="true" />
       </div>
@@ -136,8 +150,25 @@ export default function Spend() {
       </Sheet>
       <Toast toast={memberToast.toast} />
 
-      <Sheet open={addOpen} onClose={closeAdd} title="Add a budget group">
+      <Sheet open={addOpen} onClose={closeAdd} label="Add">
         <div className="stack">
+          <button
+            type="button"
+            className="option-row"
+            onClick={() => {
+              setAddOpen(false);
+              setNewCatOpen(true);
+            }}
+          >
+            <span className="option-icon">
+              <Icon name="tag" />
+            </span>
+            <span>
+              <strong>Add a category</strong>
+              <small>To {group.name}</small>
+            </span>
+            <Icon name="right" />
+          </button>
           <Link className="option-row" to="/new" state={{ dir: 'up', from: location.pathname }}>
             <span className="option-icon">
               <Icon name="plus" />
@@ -159,6 +190,12 @@ export default function Spend() {
             <Icon name="right" />
           </Link>
         </div>
+      </Sheet>
+
+      <Sheet open={newCatOpen} onClose={closeNewCat} title="New category">
+        {newCatOpen && (
+          <CategoryEditor group={group} category={{}} periodLabel={timeframeInfo(group.timeframe).per} onDone={closeNewCat} />
+        )}
       </Sheet>
     </Page>
   );
@@ -289,7 +326,7 @@ function nextReset(group) {
   return { title, sub };
 }
 
-function SpendBody({ group, people, dateDisplay }) {
+function SpendBody({ group, people, dateDisplay, onAddCategory }) {
   const { user } = useAuth();
   const ownCategories = useCategories(group.id);
   const { transactions } = usePeriodTransactions(group);
@@ -361,10 +398,10 @@ function SpendBody({ group, people, dateDisplay }) {
               Categories are what you spend on, like Groceries or Eating out. Each has its own
               limit {tf.per} that everyone in this group shares.
             </p>
-            <Link className="btn primary" to={`/g/${group.id}/settings`} state={{ dir: 'right', focus: 'categories' }}>
-              Open group settings
-              <Icon name="right" />
-            </Link>
+            <button className="btn primary" onClick={onAddCategory}>
+              <Icon name="plus" />
+              Add a category
+            </button>
           </div>
         </div>
         {picker}
@@ -698,7 +735,6 @@ function CategoryCarousel({ categories, index, spentBy, currency, onSelect, onOp
                 <CategoryIcon category={c} size={46} />
                 <span className="cat-card-history" aria-hidden="true">
                   <Icon name="clock" size={16} />
-                  History
                 </span>
               </span>
               <span className="cat-card-name">{c.name}</span>

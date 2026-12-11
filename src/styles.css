@@ -4286,3 +4286,271 @@ textarea {
   gap: 8px;
   min-height: 36px;
 }
+
+/* ---------- Spending page: add menu, history chip, category selector panel ---------- */
+.sheet-head.bare {
+  justify-content: flex-end;
+  min-height: 40px;
+  margin-bottom: 4px;
+}
+button.option-row {
+  width: 100%;
+  border: 0;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+/* Just the clock: a round chip in the card's corner. */
+.cat-card-history {
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+}
+
+/* The category selector sits on its own panel, so it reads as one control (and holds together
+   when the page is a column beside the others on big screens). */
+.carousel {
+  margin: 12px 0 0;
+  padding: 2px 0 8px;
+  border-radius: 28px;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  overflow: hidden;
+}
+.carousel .cat-stage {
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 6%, #000 94%, transparent);
+  mask-image: linear-gradient(to right, transparent, #000 6%, #000 94%, transparent);
+}
+@media (max-width: 380px) {
+  .carousel { margin-left: -8px; margin-right: -8px; }
+}
+
+/* ---------- Big screens: Profile, Spending and Group settings side by side ---------- */
+.panes {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr) minmax(0, 1fr);
+  height: 100vh;
+  height: 100dvh;
+  max-width: 1920px;
+  margin: 0 auto;
+}
+.pane {
+  height: 100%;
+  min-width: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+}
+.pane + .pane {
+  border-left: 1px solid var(--line);
+}
+.pane > .page {
+  max-width: 600px;
+  min-height: 100%;
+}
+.pane > .spend {
+  min-height: 100%;
+}
+/* The middle column is the spending page: give it a faint wash so it reads as the main one. */
+.pane-spend {
+  background: color-mix(in srgb, var(--surface-2) 45%, var(--bg));
+}
+.pane-spend .topbar.sticky {
+  background: transparent;
+}
+
+/* Inside a column, size by the column (cqw), not the window (vw). */
+.pane {
+  container-type: inline-size;
+}
+.pane > .page {
+  padding-left: 24px;
+  padding-right: 24px;
+}
+.pane .cat-card {
+  width: min(72%, 340px);
+}
+.pane .spend .amount input {
+  font-size: clamp(2.4rem, min(15cqw, 10svh), 5rem);
+}
+.pane .spend[data-fit='3'] .amount input {
+  font-size: clamp(2.2rem, min(12cqw, 8svh), 4rem);
+}
+.pane .group-names .group-name {
+  max-width: 64cqw;
+}
+
+/* In a column the four totals go two by two, so none get cut off. */
+.pane .spend .spend-footer {
+  grid-template-columns: 1fr 1fr;
+  grid-auto-flow: row;
+}
+
+/* The selector panel gives back its padding on tight screens. */
+.spend:not([data-fit='0']) .carousel {
+  padding: 0 0 4px;
+}
+.spend[data-fit='3'] .carousel {
+  padding: 0;
+}
+
+/* ---------- Sign-in: local development switch (dev builds only) ---------- */
+.dev-auth {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  margin-bottom: 16px;
+  border: 1px dashed var(--warn);
+  border-radius: 16px;
+}
+.dev-auth-label {
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--warn);
+}
+.dev-auth-modes {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 999px;
+  background: var(--surface-2);
+}
+.dev-auth-modes button {
+  min-height: 36px;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: 0.88rem;
+  cursor: pointer;
+}
+.dev-auth-modes button.on {
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--shadow);
+}
+.dev-auth small {
+  color: var(--muted);
+  font-size: 0.8rem;
+  line-height: 1.4;
+}
+.dev-code {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.dev-code strong {
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.1em;
+}
+.dev-code .pill-btn {
+  margin-left: auto;
+}
+
+
+/* ---------- Profile as a column (big screens): fits the screen, tightening step by step ---------- */
+/* Level 1: drop the explanations and tighten the spacing. */
+.pane-profile .profile-page:not([data-fit='0']) :is(.profile-fields-hint, .field-hint, .income-uses, .section-title small, .app-foot) {
+  display: none;
+}
+.pane-profile .profile-page:not([data-fit='0']) .section {
+  gap: 12px;
+  padding: 16px;
+  margin-bottom: 10px;
+}
+.pane-profile .profile-page:not([data-fit='0']) .profile-hero {
+  gap: 8px;
+  padding: 18px 16px 16px;
+  margin-bottom: 10px;
+}
+.pane-profile .profile-page:not([data-fit='0']) .topbar.sticky {
+  min-height: 48px;
+  margin-bottom: 4px;
+}
+
+/* Level 2: the photo sits beside its buttons instead of above them; no section icons. */
+.pane-profile .profile-page:is([data-fit='2'], [data-fit='3']) .profile-hero {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  justify-items: start;
+  column-gap: 14px;
+  text-align: left;
+}
+.pane-profile .profile-page:is([data-fit='2'], [data-fit='3']) .profile-hero .avatar-edit .avatar {
+  width: 60px !important;
+  height: 60px !important;
+  font-size: 24px !important;
+}
+.pane-profile .profile-page:is([data-fit='2'], [data-fit='3']) .profile-hero-actions {
+  justify-content: flex-start;
+}
+.pane-profile .profile-page:is([data-fit='2'], [data-fit='3']) .profile-fields {
+  grid-column: 1 / -1;
+  margin-top: 2px;
+}
+.pane-profile .profile-page:is([data-fit='2'], [data-fit='3']) .section-icon {
+  display: none;
+}
+.pane-profile .profile-page:is([data-fit='2'], [data-fit='3']) .setting-row {
+  padding: 8px 10px;
+}
+
+/* Level 3: compact controls. */
+.pane-profile .profile-page[data-fit='3'] .theme-picker button {
+  flex-direction: row;
+  justify-content: center;
+  padding: 8px 6px;
+}
+.pane-profile .profile-page[data-fit='3'] :is(.money-input input, .select-trigger) {
+  min-height: 42px;
+}
+.pane-profile .profile-page[data-fit='3'] .setting-row-icon {
+  display: none;
+}
+.pane-profile .profile-page[data-fit='3'] .section {
+  gap: 10px;
+  padding: 14px;
+  margin-bottom: 8px;
+}
+.pane-profile .profile-page[data-fit='3'] .signout-btn {
+  min-height: 42px;
+  margin-top: 0;
+}
+
+/* In a column, Sign out is a small button in the header's free corner. */
+.signout-pill {
+  color: var(--danger);
+}
+.signout-pill:hover {
+  border-color: var(--danger);
+}
+/* Level 3: headings and the Appearance label go (each field keeps its own label). */
+.pane-profile .profile-page[data-fit='3'] :is(.section-title, .theme-picker-label) {
+  display: none;
+}
+.pane-profile .profile-page[data-fit='3'] {
+  padding-bottom: 12px;
+}
+.pane-profile .profile-page[data-fit='3'] .topbar.sticky {
+  min-height: 44px;
+}
+
+/* Sign out sits at the top left of the profile page. */
+.topbar .signout-pill {
+  justify-self: start;
+}
+button.records-link {
+  width: 100%;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
