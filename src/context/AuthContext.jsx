@@ -43,6 +43,12 @@ export function AuthProvider({ children }) {
     if (theme === 'system') delete document.documentElement.dataset.theme;
     else document.documentElement.dataset.theme = theme;
     localStorage.setItem('capped-theme', theme);
+    // The status bar (home screen app) and browser bars use theme-color: follow the chosen theme,
+    // or the device's when it's "Device".
+    document.querySelectorAll('meta[name="theme-color"]').forEach((meta) => {
+      const own = meta.getAttribute('media')?.includes('dark') ? '#0d1117' : '#ffffff';
+      meta.setAttribute('content', theme === 'dark' ? '#0d1117' : theme === 'light' ? '#ffffff' : own);
+    });
   }, [profile?.theme]);
 
   return <AuthContext.Provider value={{ user, profile }}>{children}</AuthContext.Provider>;

@@ -283,9 +283,8 @@ code {
   position: sticky;
   top: 0;
   z-index: 5;
-  background: color-mix(in srgb, var(--bg) 88%, transparent);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
+  /* Solid, not a see-through blur: iOS can draw text inside a backdrop-filter soft. */
+  background: var(--bg);
   padding-top: env(safe-area-inset-top);
 }
 
