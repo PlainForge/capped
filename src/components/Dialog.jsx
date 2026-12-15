@@ -8,6 +8,7 @@ const DialogContext = createContext(null);
 // const ask = useDialog();
 // await ask({ title, message, confirmLabel, danger })            -> true / false
 // await ask({ title, input: { label, initial, match } })          -> text / null
+// await ask({ title, message, confirmLabel, altLabel })            -> true / 'alt' / false
 export function useDialog() {
   return useContext(DialogContext);
 }
@@ -36,7 +37,7 @@ export function DialogProvider({ children }) {
   );
 }
 
-function Dialog({ title, message, icon, confirmLabel = 'OK', cancelLabel = 'Cancel', danger, input, onClose }) {
+function Dialog({ title, message, icon, confirmLabel = 'OK', cancelLabel = 'Cancel', altLabel, danger, input, onClose }) {
   useScrollLock(true);
   const [text, setText] = useState(input?.initial ?? '');
   const [leaving, setLeaving] = useState(null);
@@ -48,7 +49,7 @@ function Dialog({ title, message, icon, confirmLabel = 'OK', cancelLabel = 'Canc
     (ok) => {
       if (leaving) return;
       setLeaving({ ok });
-      setTimeout(() => onClose(ok ? (input ? text.trim() : true) : input ? null : false), 140);
+      setTimeout(() => onClose(ok === 'alt' ? 'alt' : ok ? (input ? text.trim() : true) : input ? null : false), 140);
     },
     [leaving, onClose, input, text],
   );
@@ -96,10 +97,15 @@ function Dialog({ title, message, icon, confirmLabel = 'OK', cancelLabel = 'Canc
             />
           </label>
         )}
-        <div className="dialog-actions">
+        <div className={`dialog-actions ${altLabel ? 'three' : ''}`}>
           <button type="button" className="btn" onClick={() => finish(false)}>
             {cancelLabel}
           </button>
+          {altLabel && (
+            <button type="button" className="btn" onClick={() => finish('alt')}>
+              {altLabel}
+            </button>
+          )}
           <button ref={confirmRef} className={`btn ${danger ? 'danger' : 'primary'}`} disabled={!ready}>
             {confirmLabel}
           </button>

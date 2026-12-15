@@ -348,6 +348,8 @@ function SpendBody({ group, people, dateDisplay, onAddCategory }) {
   const currency = group.currency || 'USD';
   const symbol = currencySymbol(currency);
   const value = roundMoney(amount);
+  const amountRef = useRef(null);
+  useFitAmount(amountRef, amount, symbol);
   const tf = timeframeInfo(group.timeframe);
 
   const bump = (sign) => (step) =>
@@ -476,7 +478,7 @@ function SpendBody({ group, people, dateDisplay, onAddCategory }) {
           <button className="round-btn big" aria-label="Decrease amount" {...minus}>
             <Icon name="minus" size={28} />
           </button>
-          <label className="amount">
+          <label className="amount" ref={amountRef}>
             <span className="sr-only">Amount spent in {currency}</span>
             <span className="amount-symbol">{symbol}</span>
             <input
@@ -572,6 +574,52 @@ function SpendBody({ group, people, dateDisplay, onAddCategory }) {
       />
     </section>
   );
+}
+
+// Long amounts shrink to fit between the − and + buttons instead of being cut off, so a big number
+// still shows in full on a small phone. The line keeps its usual height so nothing below jumps.
+function useFitAmount(ref, amount, symbol) {
+  useLayoutEffect(() => {
+    const label = ref.current;
+    const input = label?.querySelector('input');
+    const sign = label?.querySelector('.amount-symbol');
+    if (!input || !sign) return undefined;
+    const run = () => {
+      input.style.fontSize = '';
+      input.style.height = '';
+      sign.style.fontSize = '';
+      const room = label.clientWidth;
+      // Its full width: unsqueezed by the row, and wide enough for every digit.
+      input.style.maxWidth = 'none';
+      input.style.flex = 'none';
+      const need = Math.max(input.offsetWidth, input.scrollWidth) + sign.offsetWidth + 4;
+      input.style.maxWidth = '';
+      input.style.flex = '';
+      if (!room || need <= room) return;
+      const scale = Math.max(0.4, (room - 4) / need);
+      const base = parseFloat(getComputedStyle(input).fontSize);
+      const height = input.offsetHeight;
+      input.style.fontSize = `${base * scale}px`;
+      input.style.height = `${height}px`;
+      sign.style.fontSize = `${parseFloat(getComputedStyle(sign).fontSize) * scale}px`;
+    };
+    run();
+    // Again when the space changes: rotating, resizing, or the screen-fit level changing the size.
+    let last = label.clientWidth;
+    const sized = new ResizeObserver(() => {
+      if (label.clientWidth === last) return;
+      last = label.clientWidth;
+      run();
+    });
+    sized.observe(label);
+    const page = label.closest('[data-fit]');
+    const fitted = new MutationObserver(run);
+    if (page) fitted.observe(page, { attributes: true, attributeFilter: ['data-fit'] });
+    return () => {
+      sized.disconnect();
+      fitted.disconnect();
+    };
+  }, [ref, amount, symbol]);
 }
 
 // After spending: the amount pops out of the number and arcs down onto the selected card, bounces
@@ -868,7 +916,10 @@ function TodayFeed({ transactions, categories, people, uid, currency, onOpen }) 
           <span>
             {t.uid === uid ? 'You' : p?.name || 'Member'} <span className="muted">spent on</span> {c?.name || 'a deleted category'}
           </span>
-          <small>{when?.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}</small>
+          <small>
+            {when?.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}
+            {t.merchant ? ` · ${t.merchant}` : ''}
+          </small>
         </span>
         <span className="today-amount">−{formatMoney(t.amount, currency)}</span>
       </button>

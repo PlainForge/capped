@@ -2476,6 +2476,19 @@ button.date-chip:hover {
   padding: 0 12px;
 }
 
+/* Three choices stack: main action on top, Cancel at the bottom. */
+.dialog-actions.three {
+  grid-template-columns: 1fr;
+  gap: 8px;
+}
+.dialog-actions.three .btn.primary,
+.dialog-actions.three .btn.danger {
+  order: -1;
+}
+.dialog-actions.three .btn:first-child {
+  order: 1;
+}
+
 /* ---------- Larger screens ---------- */
 @media (min-width: 768px) {
   body {
@@ -4553,4 +4566,344 @@ button.records-link {
   font: inherit;
   text-align: left;
   cursor: pointer;
+}
+
+/* ---------- Automatic spending (Apple Pay) ---------- */
+.auto-spend {
+  display: grid;
+  gap: 14px;
+}
+.auto-spend > p {
+  margin: 0;
+}
+.auto-steps {
+  margin: 0;
+  padding-left: 1.3em;
+  display: grid;
+  gap: 14px;
+  line-height: 1.45;
+}
+.auto-steps li::marker {
+  font-weight: 700;
+  color: var(--accent);
+}
+.auto-steps code,
+.auto-body {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.86em;
+}
+.auto-steps code {
+  padding: 1px 5px;
+  border-radius: 6px;
+  background: var(--surface-2);
+}
+.auto-body {
+  margin: 8px 0 6px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  white-space: pre;
+  overflow-x: auto;
+}
+.copy-box {
+  margin-top: 8px;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 8px 8px 12px;
+  border-radius: 12px;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+}
+.copy-box code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.8em;
+  word-break: break-all;
+  max-height: 4.8em;
+  overflow-y: auto;
+  background: none;
+  padding: 0;
+}
+.copy-box .pill-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+button.records-link:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+/* The Apple Pay row sits inside App settings as a row, not a card of its own. */
+.section .auto-spend-link {
+  margin: 0;
+  padding: 12px 14px;
+  background: var(--surface-2);
+  border-color: transparent;
+  box-shadow: none;
+}
+.section .auto-spend-link:hover {
+  border-color: var(--accent);
+}
+.pane-profile .profile-page[data-fit='3'] .auto-spend-link {
+  padding: 9px 12px;
+}
+.auto-spend-state {
+  margin-left: auto;
+  flex: none;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--muted);
+  background: var(--surface);
+}
+.auto-spend-state.on {
+  color: var(--good, var(--accent));
+  background: var(--good-soft, var(--surface));
+}
+.auto-spend-link .auto-spend-state + .icon {
+  margin-left: 0 !important;
+}
+
+/* Level 3 in a column: a smaller photo, slimmer rows, and the Apple Pay row on one line. */
+.pane-profile .profile-page[data-fit='3'] .profile-hero {
+  padding: 14px 14px 12px;
+}
+.pane-profile .profile-page[data-fit='3'] .profile-hero .avatar-edit .avatar {
+  width: 48px !important;
+  height: 48px !important;
+  font-size: 20px !important;
+}
+.pane-profile .profile-page[data-fit='3'] .profile-hero .setting-row {
+  padding: 6px 10px;
+}
+.pane-profile .profile-page[data-fit='3'] .auto-spend-link small {
+  display: none;
+}
+.pane-profile .profile-page:is([data-fit='2'], [data-fit='3']) .profile-hero .avatar-badge {
+  width: 22px;
+  height: 22px;
+  right: -4px;
+  bottom: -4px;
+  border-width: 2px;
+}
+.pane-profile .profile-page:is([data-fit='2'], [data-fit='3']) .profile-hero .avatar-badge .icon {
+  width: 12px;
+  height: 12px;
+}
+
+/* ---------- Automatic spending: banks (Plaid) and Apple Pay ---------- */
+.segmented.two {
+  grid-template-columns: 1fr 1fr;
+}
+.auto-spend-pane {
+  display: grid;
+  gap: 14px;
+}
+.auto-spend-pane > p {
+  margin: 0;
+}
+.auto-spend-state.ask {
+  color: var(--accent-ink);
+  background: var(--accent);
+}
+.auto-waiting {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 12px 14px;
+  border-radius: 14px;
+  border: 1px solid var(--accent);
+  background: var(--accent-soft);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.auto-waiting .icon {
+  color: var(--accent);
+  flex: none;
+}
+.auto-waiting strong {
+  margin-left: auto;
+  color: var(--accent);
+}
+.bank-card {
+  display: grid;
+  gap: 10px;
+  padding: 14px;
+  border-radius: 16px;
+  border: 1px solid var(--line);
+  background: var(--surface-2);
+}
+.bank-card.warn {
+  border-color: var(--warn);
+}
+.bank-card > p {
+  margin: 0;
+}
+.bank-card-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+.bank-card-icon {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  flex: none;
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--accent);
+}
+.bank-card-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.bank-card-text small {
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.bank-warn {
+  color: var(--warn);
+  font-weight: 600;
+}
+.bank-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.bank-card-actions .pill-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.danger-text,
+.pill-btn.danger-text {
+  color: var(--danger);
+}
+.bank-new {
+  display: grid;
+  gap: 10px;
+}
+.bank-new .btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+/* ---------- Which category? ---------- */
+.pending {
+  display: grid;
+  gap: 14px;
+}
+.pending-head {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  text-align: center;
+}
+.pending-count {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+.pending-amount {
+  font-size: 2.4rem;
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums;
+}
+.pending-shop {
+  font-size: 1.1rem;
+  font-weight: 600;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pending-note {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--surface-2);
+  border-left: 3px solid var(--warn);
+  font-size: 0.9rem;
+}
+.pending-cats {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+  gap: 8px;
+}
+.pending-cat {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 6px;
+  min-height: 92px;
+  padding: 12px 8px 10px;
+  border-radius: 16px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.92rem;
+  text-align: center;
+  cursor: pointer;
+  transition: border-color 0.15s, transform 0.1s;
+}
+.pending-cat:hover {
+  border-color: var(--cat, var(--accent));
+}
+.pending-cat:active {
+  transform: scale(0.97);
+}
+.pending-cat > span {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pending-cat.suggested {
+  border: 2px solid var(--accent);
+}
+.pending-cat small {
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: var(--accent);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.pending-remember {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 0.92rem;
+  cursor: pointer;
+}
+.pending-remember input {
+  width: 20px;
+  height: 20px;
+  accent-color: var(--accent);
+  flex: none;
+}
+.pending-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.pending-actions .btn {
+  min-height: 46px;
 }

@@ -19,6 +19,7 @@ import Icon from '../components/Icon';
 import Avatar from '../components/Avatar';
 import Sheet from '../components/Sheet';
 import PhoneForm from '../components/PhoneForm';
+import { AutoSpendRow } from '../components/AutoSpend';
 
 const THEMES = [
   ['system', 'Device', 'device'],
@@ -263,6 +264,7 @@ export default function UserSettings() {
             />
           </Field>
         )}
+        <AutoSpendRow uid={user.uid} groups={groups || []} />
       </section>
 
       <p className="app-foot">Capped · spend less than you planned</p>

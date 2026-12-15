@@ -109,6 +109,7 @@ function DayList({ title, items, empty, faded, currency, lead, rowTitle, note, o
                   <small>
                     {t.when.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}
                     {note?.(t) ? ` · ${note(t)}` : ''}
+                    {t.merchant ? ` · ${t.merchant}` : ''}
                   </small>
                 </span>
                 <span className="list-side">

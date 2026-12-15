@@ -24,9 +24,27 @@ service cloud.firestore {
       allow read: if signedIn();
       allow write: if signedIn() && request.auth.uid == uid;
 
-      // Private settings (profile income). Only the user can see these.
+      // Private settings (profile income, shops remembered for categories). Only the user can see these.
       match /private/{docId} {
         allow read, write: if signedIn() && request.auth.uid == uid;
+      }
+
+      // Linked banks (Plaid). The server writes them; the person can only pick the group.
+      // Bank logins themselves are in plaidItems, which no app can read.
+      match /banks/{itemId} {
+        allow read: if signedIn() && request.auth.uid == uid;
+        allow update: if signedIn() && request.auth.uid == uid
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['groupId'])
+          && isGroupMember(request.resource.data.groupId);
+      }
+
+      // Payments waiting for the person to pick a category (from a bank or Apple Pay).
+      match /pending/{id} {
+        allow read, delete: if signedIn() && request.auth.uid == uid;
+        allow create: if signedIn() && request.auth.uid == uid
+          && request.resource.data.amount is number
+          && request.resource.data.at is timestamp
+          && isGroupMember(request.resource.data.groupId);
       }
     }
 
@@ -41,6 +59,37 @@ service cloud.firestore {
         && request.resource.data.groupId == resource.data.groupId;
       allow delete: if signedIn()
         && (!exists(groupPath(resource.data.groupId)) || isGroupOwner(resource.data.groupId));
+    }
+
+    // Automatic spending (Apple Pay through an iPhone Shortcut). The key is a long random id that
+    // only its owner's phone knows; the Shortcut posts payments to its inbox without signing in.
+    match /autoKeys/{key} {
+      function keyOwner() {
+        return signedIn() && get(/databases/$(database)/documents/autoKeys/$(key)).data.uid == request.auth.uid;
+      }
+
+      allow read, delete: if signedIn() && resource.data.uid == request.auth.uid;
+      allow create: if signedIn()
+        && key.size() >= 32
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.keys().hasOnly(['uid', 'groupId', 'categoryId', 'createdAt'])
+        && isGroupMember(request.resource.data.groupId);
+      allow update: if signedIn()
+        && resource.data.uid == request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['groupId', 'categoryId'])
+        && isGroupMember(request.resource.data.groupId);
+
+      match /inbox/{item} {
+        allow create: if exists(/databases/$(database)/documents/autoKeys/$(key))
+          && request.resource.data.keys().hasOnly(['amount', 'merchant', 'at'])
+          && request.resource.data.amount is string
+          && request.resource.data.amount.size() <= 32
+          && (!('merchant' in request.resource.data)
+            || (request.resource.data.merchant is string && request.resource.data.merchant.size() <= 120))
+          && (!('at' in request.resource.data)
+            || (request.resource.data.at is string && request.resource.data.at.size() <= 60));
+        allow read, delete: if keyOwner();
+      }
     }
 
     match /groups/{gid} {
@@ -129,6 +178,11 @@ service cloud.firestore {
           && request.resource.data.end is timestamp
           && request.resource.data.spent is number
           && request.resource.data.savedBy == request.auth.uid;
+        // The host converts saved amounts when switching the group's currency.
+        allow update: if isGroupOwner(gid)
+          && request.resource.data.diff(resource.data).affectedKeys()
+            .hasOnly(['currency', 'income', 'budgeted', 'categories', 'flex', 'other', 'spent', 'members', 'fx'])
+          && request.resource.data.spent is number;
         allow delete: if isGroupOwner(gid);
       }
 
@@ -138,6 +192,10 @@ service cloud.firestore {
           && request.resource.data.uid == request.auth.uid
           && request.resource.data.amount is number
           && request.resource.data.createdAt is timestamp;
+        // Only the host, and only to convert the amount to a new currency.
+        allow update: if isGroupOwner(gid)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['amount', 'fx'])
+          && request.resource.data.amount is number;
         allow delete: if isGroupMember(gid)
           && (resource.data.uid == request.auth.uid || isGroupOwner(gid));
       }

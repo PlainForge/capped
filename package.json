@@ -10,7 +10,9 @@
     "deploy": "vite build && firebase deploy --only hosting,firestore --project capped-budget --non-interactive",
     "emulators": "firebase emulators:start --project demo-capped",
     "dev:emulators": "vite --mode emulators",
-    "test:rules": "firebase emulators:exec --only firestore --project demo-capped-rules \"node --test test/rules.test.js\""
+    "test:rules": "firebase emulators:exec --only firestore --project demo-capped-rules \"node --test test/rules.test.js\"",
+    "test:functions": "node --test functions/test/match.test.js && firebase emulators:exec --only firestore --project demo-capped-fn \"node --test functions/test/sync.test.js\"",
+    "deploy:functions": "firebase deploy --only functions --project capped-budget"
   },
   "dependencies": {
     "firebase": "^13.5.0",

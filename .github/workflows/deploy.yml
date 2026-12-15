@@ -5,6 +5,12 @@
 # One-time setup: add a repository secret named FIREBASE_SERVICE_ACCOUNT holding the JSON key of
 # a Google Cloud service account for the capped-budget project with the roles
 # "Firebase Admin" and "Service Usage Consumer".
+#
+# Bank linking (Cloud Functions, see README → "Bank accounts with Plaid") deploys only when the
+# repository variable DEPLOY_FUNCTIONS is "true" (Settings → Secrets and variables → Actions →
+# Variables). It needs the Blaze plan, the Plaid secrets in Secret Manager, and more roles for the
+# service account: Cloud Functions Admin, Cloud Run Admin, Service Account User,
+# Artifact Registry Administrator, Cloud Build Editor and Secret Manager Viewer.
 name: Deploy
 
 on:
@@ -41,10 +47,15 @@ jobs:
           java-version: 25
 
       - name: Install dependencies
-        run: npm ci
+        run: |
+          npm ci
+          npm ci --prefix functions
 
       - name: Test Firestore rules
         run: npm run test:rules
+
+      - name: Test bank syncing (Cloud Functions)
+        run: npm run test:functions
 
       - name: Sign in to Google Cloud
         uses: google-github-actions/auth@v2
@@ -53,3 +64,7 @@ jobs:
 
       - name: Deploy
         run: npm run deploy
+
+      - name: Deploy bank linking (Cloud Functions)
+        if: vars.DEPLOY_FUNCTIONS == 'true'
+        run: npx firebase deploy --only functions --project capped-budget --non-interactive --force

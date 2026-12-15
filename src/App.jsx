@@ -1,4 +1,4 @@
-import { lazy, Suspense } from 'react';
+import { lazy, Suspense, useEffect } from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { GroupsProvider, useGroups } from './context/GroupsContext';
@@ -17,6 +17,27 @@ const JoinGroup = lazy(() => import('./pages/JoinGroup'));
 const Records = lazy(() => import('./pages/Records'));
 import Workspace from './components/Workspace';
 import { useFinance } from './lib/hooks';
+import { useAutoSpendInbox } from './lib/autoSpend';
+import { syncOnOpen, watchBanks } from './lib/bank';
+import PendingPrompt from './components/PendingPrompt';
+
+const PlaidReturn = lazy(() => import('./pages/PlaidReturn'));
+
+// While the app is open: file Apple Pay payments from the inbox (lib/autoSpend.js), and once per
+// visit ask the server for new bank transactions in case Plaid's webhook missed any (lib/bank.js).
+function AutoSpending() {
+  const { user } = useAuth();
+  const groups = useGroups();
+  useAutoSpendInbox(user.uid, groups);
+  useEffect(
+    () =>
+      watchBanks(user.uid, (banks) => {
+        if (banks.length) syncOnOpen();
+      }),
+    [user.uid],
+  );
+  return <PendingPrompt />;
+}
 
 function Home() {
   const { profile } = useAuth();
@@ -52,6 +73,7 @@ function GateInner() {
   if (!profile.name) return <Welcome />;
   return (
     <GroupsProvider>
+      <AutoSpending />
       <IncomeGate>
         <Routes>
           <Route path="/" element={<Home />} />
@@ -65,6 +87,7 @@ function GateInner() {
             <Route path="/me" element={<UserSettings />} />
           </Route>
           <Route path="/g/:groupId/records" element={<Records />} />
+          <Route path="/plaid-oauth" element={<PlaidReturn />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </IncomeGate>

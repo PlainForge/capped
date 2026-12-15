@@ -7,6 +7,8 @@ function vendorChunk(id) {
   if (!id.includes('node_modules')) return undefined;
   if (id.includes('@firebase/firestore') || id.includes('firebase/firestore')) return 'firestore';
   if (id.includes('@firebase/auth') || id.includes('firebase/auth')) return 'auth';
+  // Only bank linking uses it, and it's loaded on demand.
+  if (id.includes('@firebase/functions') || id.includes('firebase/functions')) return 'functions';
   if (id.includes('firebase') || id.includes('@firebase') || id.includes('idb') || id.includes('tslib')) return 'firebase';
   if (/[\\/]node_modules[\\/](react|react-dom|scheduler|react-router|react-router-dom|cookie|set-cookie-parser)[\\/]/.test(id)) return 'react';
   return 'vendor';

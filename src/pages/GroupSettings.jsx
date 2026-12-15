@@ -22,6 +22,7 @@ import { FLEX_ID, flexCategory, spendingByCategory, totalSpent as sumSpent } fro
 import { CURRENCY_OPTIONS, TIMEFRAME_OPTIONS } from '../lib/options';
 import { friendlyError } from '../lib/util';
 import { usePane } from '../lib/pane';
+import { convertGroupCurrency, fetchRate } from '../lib/currency';
 import { Field, MoneyInput } from '../components/Field';
 import Select from '../components/Select';
 import Page from '../components/Page';
@@ -92,6 +93,44 @@ export default function GroupSettings() {
     } catch (err) {
       setError(friendlyError(err));
     }
+  }
+
+  // Changing currency asks whether to convert the amounts (host only) or keep the same numbers.
+  async function changeCurrency(to) {
+    const from = currency;
+    if (to === from) return;
+    const name = (code) => CURRENCY_OPTIONS.find((o) => o.value === code)?.label || code;
+    if (!isOwner) {
+      const ok = await ask({
+        title: `Switch to ${to}?`,
+        icon: 'coins',
+        message: `Budgets and spending keep the same numbers, now in ${name(to)}. Only the host can convert the amounts at today’s rate.`,
+        confirmLabel: `Use ${to}`,
+      });
+      if (ok) act(() => updateGroup(group.id, { currency: to }));
+      return;
+    }
+    let rate = null;
+    try {
+      rate = await fetchRate(from, to);
+    } catch {
+      rate = null;
+    }
+    const sample = categories?.find((c) => Number(c.budget) > 0);
+    const shownRate = rate && Number(rate.toPrecision(rate < 1 ? 3 : 5));
+    const choice = await ask({
+      title: `Convert to ${to}?`,
+      icon: 'coins',
+      message: rate
+        ? `At today’s rate (1 ${from} = ${shownRate} ${to}), every budget, income and spending entry is converted${
+            sample ? `: ${sample.name} ${formatMoney(sample.budget, from)} becomes ${formatMoney(roundMoney(sample.budget * rate), to)}` : ''
+          }. Or keep the same numbers and only change the currency.`
+        : `Today’s exchange rate couldn’t be loaded, so amounts can’t be converted right now. You can keep the same numbers and only change the currency, or try again later.`,
+      confirmLabel: rate ? 'Convert amounts' : `Use ${to}, same numbers`,
+      altLabel: rate ? 'Keep the same numbers' : undefined,
+    });
+    if (choice === true && rate) act(() => convertGroupCurrency(group, to, rate));
+    else if (choice === 'alt' || (choice === true && !rate)) act(() => updateGroup(group.id, { currency: to }));
   }
 
   function changeTimeframe(value) {
@@ -359,7 +398,7 @@ export default function GroupSettings() {
               label="Currency"
               value={currency}
               options={CURRENCY_OPTIONS}
-              onChange={(v) => act(() => updateGroup(group.id, { currency: v }))}
+              onChange={changeCurrency}
             />
           </Field>
           <Field label="Budget resets" as="div">
