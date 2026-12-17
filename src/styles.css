@@ -4936,10 +4936,13 @@ button.records-link:disabled {
   }
   .nav-pill.menu-trigger {
     width: 44px;
+    height: 44px;
     padding: 0;
     justify-content: center;
   }
-  .nav-pill.menu-trigger .icon {
+  /* Beats the nudge that labelled pills give their arrow, so the dots sit dead centre. */
+  .nav-pill.menu-trigger > .icon,
+  .nav-pill.menu-trigger > span:first-child + .icon {
     margin: 0;
   }
 }
@@ -5346,4 +5349,16 @@ button.records-link:disabled {
 }
 .spend[data-fit='3'] .carousel {
   margin-top: 2px;
+}
+
+/* The + stays in the exact middle: the two side columns are always the same width, whatever their buttons say. */
+.spend-topbar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+}
+.spend-topbar > :first-child {
+  justify-self: start;
+}
+.spend-topbar > :last-child {
+  justify-self: end;
 }
