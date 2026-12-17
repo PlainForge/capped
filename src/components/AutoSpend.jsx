@@ -172,7 +172,8 @@ function BankSetup({ uid, groups, banks }) {
     <div className="auto-spend-pane">
       <p className="muted small-text">
         Link a bank account or card and what you spend with it is added for you, from today on. Payments that clearly
-        belong to a category go there; for the rest, Capped asks you. Capped connects through Plaid: you sign in to
+        belong to a category (or an item in a list, like Netflix) go there; the rest go to Flex, and you can move them
+        from the list of entries (the tag button). Capped connects through Plaid: you sign in to
         your bank with Plaid, and Capped never sees your bank password.
       </p>
 
@@ -249,8 +250,8 @@ function BankSetup({ uid, groups, banks }) {
 
       <p className="muted small-text">
         Skipped: money coming in, transfers between your accounts and credit card bill payments, so nothing counts twice.
-        Card payments still pending at the bank are added once they post (usually 1–3 days). Amounts in another currency
-        are asked about.
+        Card payments still pending at the bank are added once they post (usually 1–3 days). Payments in another currency
+        than the group’s are asked about.
       </p>
     </div>
   );
@@ -310,7 +311,7 @@ function ApplePaySetup({ uid, groups, autoKey }) {
       <p className="muted small-text">
         Pay with Apple Pay on your iPhone and the payment is added to your spending: amount, shop and time. It works
         through the Shortcuts app, so no bank login is shared. Payments are added the next time Capped is open; if the
-        shop doesn’t clearly match a category, Capped asks you.
+        shop doesn’t clearly match a category or list item, it goes to Flex, and you can move it.
       </p>
 
       <Field label="Add payments to" as="div">

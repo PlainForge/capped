@@ -77,7 +77,9 @@ body {
   min-height: 100dvh;
   background: var(--bg);
   color: var(--text);
-  font-family: 'Google Sans', 'Google Sans Text', 'Product Sans', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  /* Tell l, I and 1 apart. */
+  font-feature-settings: 'cv05', 'cv08';
   font-weight: 400;
   font-size: 17px;
   line-height: 1.45;
@@ -87,10 +89,15 @@ body {
 
 h1,
 h2,
-h3,
+h3 {
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  margin: 0;
+}
+
 strong,
 b {
-  font-weight: 400;
+  font-weight: 600;
   margin: 0;
 }
 
@@ -4906,4 +4913,437 @@ button.records-link:disabled {
 }
 .pending-actions .btn {
   min-height: 46px;
+}
+
+/* ---------- Top bar on phones: short labels ---------- */
+.label-short {
+  display: none;
+}
+@media (max-width: 599px) {
+  /* Spending: the profile button is its arrow and photo; the group button just says "Group". */
+  .nav-pill .label-long {
+    display: none;
+  }
+  .nav-pill .label-short {
+    display: inline;
+  }
+  .spend-topbar .nav-pill:first-child {
+    padding-right: 6px;
+  }
+  /* Group settings: the options button is just its three dots. */
+  .menu-trigger-label {
+    display: none;
+  }
+  .nav-pill.menu-trigger {
+    width: 44px;
+    padding: 0;
+    justify-content: center;
+  }
+  .nav-pill.menu-trigger .icon {
+    margin: 0;
+  }
+}
+
+/* ---------- All categories: the button between the arrows, and its list ---------- */
+.cat-all {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 34px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--muted);
+  font: inherit;
+  cursor: pointer;
+  transition: border-color 150ms, color 150ms;
+}
+.cat-all:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.cat-all .icon {
+  color: var(--accent);
+  flex: none;
+}
+.cat-all-count {
+  font-size: 0.85rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+}
+.spend[data-fit='2'] .cat-all,
+.spend[data-fit='3'] .cat-all {
+  min-height: 28px;
+  padding: 2px 10px;
+}
+
+.picker-search {
+  margin-bottom: 10px;
+}
+.picker-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+.picker-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 10px 12px;
+  border-radius: 14px;
+  border: 1px solid transparent;
+  background: var(--surface-2);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 150ms;
+}
+.picker-row:hover {
+  border-color: var(--line);
+}
+.picker-row.on {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+.picker-row > .icon {
+  color: var(--accent);
+  flex: none;
+}
+.picker-text {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 6px;
+}
+.picker-text strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.picker-text .bar {
+  margin: 0;
+  max-width: none;
+  height: 5px;
+}
+.picker-left {
+  flex: none;
+  font-size: 0.9rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+}
+.picker-left.over {
+  color: var(--danger);
+}
+
+/* ---------- Categories with a list (subscriptions, bills) ---------- */
+.switch-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: var(--surface-2);
+  cursor: pointer;
+}
+.switch-row > span {
+  flex: 1;
+  display: grid;
+  gap: 2px;
+}
+.switch-row small {
+  color: var(--muted);
+  font-size: 0.85rem;
+  line-height: 1.35;
+}
+/* A toggle switch drawn from the checkbox itself. */
+.switch-row input[role='switch'] {
+  appearance: none;
+  flex: none;
+  position: relative;
+  width: 48px;
+  height: 28px;
+  margin: 0;
+  border-radius: 999px;
+  background: var(--line);
+  cursor: pointer;
+  transition: background 150ms;
+}
+.switch-row input[role='switch']::after {
+  content: '';
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  background: #fff;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.25);
+  transition: transform 180ms var(--ease);
+}
+.switch-row input[role='switch']:checked {
+  background: var(--accent);
+}
+.switch-row input[role='switch']:checked::after {
+  transform: translateX(20px);
+}
+.switch-row input[role='switch']:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.items {
+  display: grid;
+  gap: 10px;
+}
+.history .items {
+  margin: 4px 0 18px;
+}
+.items-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+}
+.items-head h3 {
+  font-size: 1rem;
+}
+.items-head span {
+  color: var(--muted);
+  font-size: 0.9rem;
+  font-variant-numeric: tabular-nums;
+}
+.items-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+.items-list li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 52px;
+  padding: 6px 6px 6px 14px;
+  border-radius: 14px;
+  background: var(--surface-2);
+}
+.items-name {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+}
+.items-name strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.items-name small {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--good, var(--accent));
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+.items-price {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+.items-list li:not(:has(button)) {
+  padding-right: 14px;
+}
+.items-add {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: center;
+}
+.items-add .btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 48px;
+  padding: 0 14px;
+}
+@media (max-width: 420px) {
+  .items-add {
+    grid-template-columns: 1fr 1fr;
+  }
+  .items-add .btn {
+    grid-column: 1 / -1;
+    justify-content: center;
+  }
+}
+
+/* On the spending page: the items take the amount's place. */
+.item-strip {
+  display: flex;
+  justify-content: safe center;
+  gap: 8px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding: 4px 2px 6px;
+  margin: 0 -2px;
+  scroll-snap-type: x proximity;
+  min-height: clamp(72px, 12svh, 104px);
+  align-items: stretch;
+}
+.item-strip::-webkit-scrollbar {
+  display: none;
+}
+.item-strip.empty {
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+.item-strip.empty p {
+  margin: 0;
+}
+.item-strip.empty .pill-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.item-chip {
+  flex: none;
+  display: grid;
+  align-content: center;
+  justify-items: start;
+  gap: 1px;
+  min-width: 116px;
+  max-width: 180px;
+  padding: 8px 14px;
+  border-radius: 16px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  scroll-snap-align: center;
+  box-shadow: var(--shadow);
+  transition: border-color 150ms, transform 100ms;
+}
+.item-chip:hover {
+  border-color: var(--cat, var(--accent));
+}
+.item-chip:active {
+  transform: scale(0.97);
+}
+.item-chip-name {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+}
+.item-chip-price {
+  font-size: 1.35rem;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+}
+.item-chip small {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+.item-chip.paid small {
+  color: var(--good, var(--accent));
+  font-weight: 600;
+}
+.spend[data-fit='3'] .item-chip {
+  padding: 6px 12px;
+}
+.spend[data-fit='3'] .item-chip-price {
+  font-size: 1.15rem;
+}
+.list-btn span {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* ---------- Moving an entry to another category ---------- */
+.list-row.moving {
+  flex-wrap: wrap;
+  background: var(--surface-2);
+}
+.move-entry {
+  flex-basis: 100%;
+  display: grid;
+  gap: 10px;
+  padding: 4px 4px 6px;
+}
+.move-entry > p {
+  margin: 0;
+}
+.move-entry > .pill-btn {
+  justify-self: start;
+}
+.move-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.move-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 4px 12px 4px 6px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+.move-chip:hover {
+  border-color: var(--cat, var(--accent));
+}
+.auto-flex-note {
+  color: var(--warn);
+  font-size: 0.78rem;
+}
+.icon-btn.attention {
+  color: var(--warn);
+  background: color-mix(in srgb, var(--warn) 14%, transparent);
+}
+
+/* The tightest level on touch screens keeps the All button slim; its touch area reaches past the outline. */
+@media (pointer: coarse) {
+  .spend[data-fit='3'] .cat-all {
+    position: relative;
+    min-height: 20px;
+    padding: 0 10px;
+    gap: 6px;
+  }
+  .spend[data-fit='3'] .cat-all::before {
+    content: '';
+    position: absolute;
+    inset: -10px -4px;
+  }
+  .spend[data-fit='3'] .cat-all .icon {
+    width: 14px;
+    height: 14px;
+  }
+}
+
+/* Inter sits a little taller than the old font, so the tightest level gives back a few pixels of spacing. */
+.spend[data-fit='3'] .date-bar {
+  margin-bottom: 0;
+}
+.spend[data-fit='3'] .carousel {
+  margin-top: 2px;
 }

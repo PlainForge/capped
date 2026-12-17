@@ -20,9 +20,10 @@
     <!-- Firebase: open the connections while the app code downloads. -->
     <link rel="preconnect" href="https://firestore.googleapis.com" crossorigin />
     <link rel="preconnect" href="https://identitytoolkit.googleapis.com" crossorigin />
-    <!-- The font loads without holding up the first paint (system font until it arrives). -->
-    <link href="https://fonts.googleapis.com/css2?family=Google+Sans:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'" />
-    <noscript><link href="https://fonts.googleapis.com/css2?family=Google+Sans:wght@400&display=swap" rel="stylesheet" /></noscript>
+    <!-- Inter: made for screens, with clear digits that line up (14–32 optical sizes, weights 400–700).
+         It loads without holding up the first paint (system font until it arrives). -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400..700&display=swap" rel="stylesheet" media="print" onload="this.media='all'" />
+    <noscript><link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400..700&display=swap" rel="stylesheet" /></noscript>
     <title>Capped</title>
     <script>
       try { const t = localStorage.getItem('capped-theme'); if (t && t !== 'system') document.documentElement.dataset.theme = t; } catch {}

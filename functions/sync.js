@@ -25,6 +25,9 @@ function whenOf(t, tzOffset) {
 }
 
 // Sorts one batch of Plaid transactions: file, ask, or skip. Pure, so it's easy to test.
+// A payment whose category isn't clear is filed in Flex (autoFlex marks it, so the app can offer to
+// move it). Only a payment in another currency than the group's is asked about: adding it as it is
+// would put the wrong amount on the budget.
 export function planTransactions({ transactions, since, currency, categories, memory, tzOffset = 0 }) {
   const file = [];
   const ask = [];
@@ -39,13 +42,17 @@ export function planTransactions({ transactions, since, currency, categories, me
     const at = whenOf(t, tzOffset);
     const txCurrency = t.iso_currency_code || t.unofficial_currency_code || null;
     const base = { id: `plaid_${t.transaction_id}`, amount, merchant, at, account: t.account_id, currency: txCurrency };
+    const match = matchCategory({ merchant, pfc: t.personal_finance_category, categories, memory, amount });
     if (txCurrency && currency && txCurrency !== currency) {
-      ask.push({ ...base, reason: 'currency', suggestions: matchCategory({ merchant, pfc: t.personal_finance_category, categories, memory }).suggestions });
+      ask.push({ ...base, reason: 'currency', suggestions: match.categoryId ? [match.categoryId] : match.suggestions });
       continue;
     }
-    const match = matchCategory({ merchant, pfc: t.personal_finance_category, categories, memory });
-    if (match.categoryId) file.push({ ...base, categoryId: match.categoryId });
-    else ask.push({ ...base, reason: match.suggestions.length ? 'several' : 'no-match', suggestions: match.suggestions });
+    file.push({
+      ...base,
+      categoryId: match.categoryId || 'flex',
+      ...(match.itemId ? { itemId: match.itemId, itemName: match.itemName } : {}),
+      ...(match.categoryId ? {} : { autoFlex: true }),
+    });
   }
   return { file, ask };
 }
@@ -139,6 +146,8 @@ export async function syncItem(db, plaid, itemId) {
         amount: f.amount,
         createdAt: Timestamp.fromDate(f.at),
         ...(f.merchant ? { merchant: f.merchant } : {}),
+        ...(f.itemId ? { itemId: f.itemId, itemName: f.itemName } : {}),
+        ...(f.autoFlex ? { autoFlex: true } : {}),
         source: 'bank',
       }),
     );

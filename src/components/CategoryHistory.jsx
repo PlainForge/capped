@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { deleteTransaction } from '../lib/data';
 import { useCategoryHistory } from '../lib/hooks';
@@ -12,6 +12,8 @@ import Avatar from './Avatar';
 import CategoryIcon from './CategoryIcon';
 import Icon from './Icon';
 import Loader from './Loader';
+import CategoryItems from './CategoryItems';
+import MoveEntry from './MoveEntry';
 
 const dayLabel = (d) => {
   const today = new Date();
@@ -41,6 +43,19 @@ export function usePeriodSplit(list, group) {
   }, [list, start.getTime()]);
 }
 
+// Item id → when it was last paid, from this period's entries.
+export function usePaidItems(entries) {
+  return useMemo(() => {
+    const paid = {};
+    (entries || []).forEach((t) => {
+      if (!t.itemId) return;
+      const when = t.when || toDate(t.createdAt) || new Date();
+      if (!paid[t.itemId] || when > paid[t.itemId]) paid[t.itemId] = when;
+    });
+    return paid;
+  }, [entries]);
+}
+
 // Asks, then deletes a spending entry. Your own entries, or anyone's if you're the host.
 export function useDeleteEntry(group, onError) {
   const ask = useDialog();
@@ -58,8 +73,10 @@ export function useDeleteEntry(group, onError) {
 
 // This period's entries and earlier ones, grouped by day. `lead` draws the start of each row,
 // `rowTitle` its first line and `note` (optional) goes after the time on its second line.
+// Your own entries can be moved to another category (automatic ones that landed in Flex say so).
 export function SpendingDays({ group, current, earlier, lead, rowTitle, note, onDelete }) {
   const { user } = useAuth();
+  const [moving, setMoving] = useState(null);
   const tf = timeframeInfo(group.timeframe);
   const isOwner = group.ownerId === user.uid;
   const props = {
@@ -69,6 +86,10 @@ export function SpendingDays({ group, current, earlier, lead, rowTitle, note, on
     note,
     onDelete,
     canDelete: (t) => t.uid === user.uid || isOwner,
+    canMove: (t) => t.uid === user.uid,
+    moving,
+    setMoving,
+    group,
   };
   return (
     <>
@@ -78,7 +99,7 @@ export function SpendingDays({ group, current, earlier, lead, rowTitle, note, on
   );
 }
 
-function DayList({ title, items, empty, faded, currency, lead, rowTitle, note, onDelete, canDelete }) {
+function DayList({ title, items, empty, faded, currency, lead, rowTitle, note, onDelete, canDelete, canMove, moving, setMoving, group }) {
   const days = [];
   items.forEach((t) => {
     const label = dayLabel(t.when);
@@ -102,24 +123,37 @@ function DayList({ title, items, empty, faded, currency, lead, rowTitle, note, o
           </div>
           <ul className="list">
             {day.items.map((t) => (
-              <li key={t.id} className="list-row static">
+              <li key={t.id} className={`list-row static ${moving === t.id ? 'moving' : ''}`}>
                 {lead(t)}
                 <span className="list-main">
                   <strong>{rowTitle(t)}</strong>
                   <small>
                     {t.when.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}
                     {note?.(t) ? ` · ${note(t)}` : ''}
-                    {t.merchant ? ` · ${t.merchant}` : ''}
+                    {t.itemName ? ` · ${t.itemName}` : ''}
+                    {t.merchant && t.merchant !== t.itemName ? ` · ${t.merchant}` : ''}
                   </small>
+                  {t.autoFlex && canMove(t) && <small className="auto-flex-note">Landed in Flex: no category matched</small>}
                 </span>
                 <span className="list-side">
                   <strong>−{formatMoney(t.amount, currency)}</strong>
                 </span>
+                {canMove(t) && (
+                  <button
+                    className={`icon-btn small ${t.autoFlex ? 'attention' : ''}`}
+                    aria-label="Move to another category"
+                    aria-expanded={moving === t.id}
+                    onClick={() => setMoving(moving === t.id ? null : t.id)}
+                  >
+                    <Icon name="tag" size={18} />
+                  </button>
+                )}
                 {canDelete(t) && (
                   <button className="icon-btn small" aria-label="Delete this entry" onClick={() => onDelete(t)}>
                     <Icon name="trash" size={18} />
                   </button>
                 )}
+                {moving === t.id && <MoveEntry group={group} entry={t} onDone={() => setMoving(null)} />}
               </li>
             ))}
           </ul>
@@ -142,6 +176,7 @@ export default function CategoryHistory({ group, category, people, onEdit, onErr
   const left = roundMoney(budget - spent);
   const pct = budget > 0 ? Math.min(100, (spent / budget) * 100) : spent > 0 ? 100 : 0;
   const isFlex = category.id === FLEX_ID;
+  const paid = usePaidItems(current);
 
   return (
     <div className="history" style={categoryVars(category)}>
@@ -180,6 +215,8 @@ export default function CategoryHistory({ group, category, people, onEdit, onErr
           The categories budget {formatMoney(category.short, currency)} more than the group’s income, so Flex is empty.
         </p>
       )}
+
+      {category.itemized && <CategoryItems group={group} category={category} paid={paid} />}
 
       {list === undefined ? (
         <Loader />

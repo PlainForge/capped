@@ -29,7 +29,7 @@ export default function Menu({ label, icon = 'more', buttonLabel, children }) {
         aria-expanded={open}
         onClick={() => setOpen((o) => !o)}
       >
-        {buttonLabel && <span>{buttonLabel}</span>}
+        {buttonLabel && <span className="menu-trigger-label">{buttonLabel}</span>}
         <Icon name={icon} />
       </button>
       {open && (

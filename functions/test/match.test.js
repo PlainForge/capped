@@ -35,7 +35,7 @@ test('a description can suggest, but not decide alone', () => {
   assert.equal(matchCategory({ merchant: 'Shell', pfc: { primary: 'TRANSPORTATION', detailed: 'TRANSPORTATION_GAS' }, categories: cats }).categoryId, 'car');
 });
 
-test('nothing fits: ask, with no suggestions', () => {
+test('nothing fits: no category (the caller uses Flex)', () => {
   assert.deepEqual(matchCategory({ merchant: 'Big Store', categories: cats }), { categoryId: null, suggestions: [] });
 });
 
@@ -46,7 +46,42 @@ test('a remembered choice wins', () => {
   assert.equal(gone.categoryId, null);
 });
 
-test('a tie asks', () => {
+const subs = [
+  {
+    id: 'subs',
+    name: 'Subscriptions',
+    itemized: true,
+    items: [
+      { id: 'n', name: 'Netflix', amount: 15.49 },
+      { id: 's1', name: 'Spotify', amount: 11.99 },
+      { id: 's2', name: 'Spotify', amount: 19.99 },
+    ],
+  },
+  { id: 'cof', name: 'Coffee' },
+];
+
+test('a list item named in the shop is matched, with its category', () => {
+  assert.deepEqual(matchCategory({ merchant: 'NETFLIX.COM', amount: 15.49, categories: subs }), {
+    categoryId: 'subs',
+    itemId: 'n',
+    itemName: 'Netflix',
+    suggestions: [],
+  });
+});
+
+test('two items with the same name: the price decides, else just the category', () => {
+  assert.equal(matchCategory({ merchant: 'Spotify USA', amount: 19.99, categories: subs }).itemId, 's2');
+  const unsure = matchCategory({ merchant: 'Spotify USA', amount: 5, categories: subs });
+  assert.equal(unsure.categoryId, 'subs');
+  assert.equal(unsure.itemId, undefined);
+});
+
+test('a remembered item, and a remembered Flex', () => {
+  assert.equal(matchCategory({ merchant: 'Apple.com/bill', categories: subs, memory: { 'apple com bill': { c: 'subs', i: 'n' } } }).itemId, 'n');
+  assert.equal(matchCategory({ merchant: 'Corner Coffee', categories: subs, memory: { 'corner coffee': 'flex' } }).categoryId, 'flex');
+});
+
+test('a tie is not clear', () => {
   const two = [{ id: 'a', name: 'Coffee' }, { id: 'b', name: 'Coffee shops' }];
   const r = matchCategory({ merchant: 'Coffee', categories: two });
   assert.equal(r.categoryId, null);
@@ -71,8 +106,9 @@ test('planning: skips what isn\'t spending, files clear ones, asks the rest', ()
       { ...base, transaction_id: '7', amount: 9, iso_currency_code: 'EUR', merchant_name: 'Coffee Paris' },
     ],
   });
-  assert.deepEqual(file.map((f) => [f.id, f.categoryId]), [['plaid_1', 'cof']]);
-  assert.deepEqual(ask.map((a) => [a.id, a.reason]), [['plaid_2', 'no-match'], ['plaid_7', 'currency']]);
+  // Unclear goes to Flex, marked; only the other currency is asked about.
+  assert.deepEqual(file.map((f) => [f.id, f.categoryId, Boolean(f.autoFlex)]), [['plaid_1', 'cof', false], ['plaid_2', 'flex', true]]);
+  assert.deepEqual(ask.map((a) => [a.id, a.reason, a.suggestions]), [['plaid_7', 'currency', ['cof']]]);
   // No exact time: noon where the person lives (UTC-8 → 20:00 UTC).
   assert.equal(file[0].at.toISOString(), '2026-12-15T20:00:00.000Z');
 });

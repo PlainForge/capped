@@ -8,6 +8,7 @@ import {
   doc,
   getDoc,
   getDocs,
+  runTransaction,
   serverTimestamp,
   setDoc,
   Timestamp,
@@ -16,6 +17,7 @@ import {
 } from 'firebase/firestore';
 import { db } from '../firebase';
 import { hashPassword, randomCode } from './util';
+import { roundMoney } from './money';
 
 export const groupRef = (gid) => doc(db, 'groups', gid);
 export const userRef = (uid) => doc(db, 'users', uid);
@@ -176,7 +178,13 @@ export async function deleteGroup(group) {
   await batch.commit();
 }
 
-export function saveCategory(gid, { id, name, budget, description, icon, iconColor, color, order }) {
+// A category can take its budget from a list (subscriptions, bills): items[{ id, name, amount,
+// addedBy, addedAt }], and its budget is always their total.
+export const itemsTotal = (items) => roundMoney((items || []).reduce((s, i) => s + (Number(i.amount) || 0), 0));
+const itemId = () => (crypto.randomUUID ? crypto.randomUUID() : String(Math.random()).slice(2)).replace(/-/g, '').slice(0, 10);
+export const newItem = (uid, name, amount) => ({ id: itemId(), name: name.trim().slice(0, 40), amount: roundMoney(amount), addedBy: uid, addedAt: Date.now() });
+
+export function saveCategory(gid, { id, name, budget, description, icon, iconColor, color, order, itemized, items }) {
   const data = {
     name: name.trim(),
     budget,
@@ -184,21 +192,65 @@ export function saveCategory(gid, { id, name, budget, description, icon, iconCol
     icon: icon || 'tag',
     iconColor: iconColor || 'blue',
     color: color || null,
+    itemized: Boolean(itemized),
   };
-  if (id) return updateDoc(doc(categoriesCol(gid), id), data);
-  return addDoc(categoriesCol(gid), { ...data, order: order ?? Date.now(), createdAt: serverTimestamp() });
+  if (!id) {
+    const list = itemized ? items || [] : [];
+    return addDoc(categoriesCol(gid), {
+      ...data,
+      ...(itemized ? { items: list, budget: itemsTotal(list) } : {}),
+      order: order ?? Date.now(),
+      createdAt: serverTimestamp(),
+    });
+  }
+  if (!itemized) return updateDoc(doc(categoriesCol(gid), id), data);
+  // The list may have changed meanwhile (anyone can add to it): total it as it is now.
+  return runTransaction(db, async (tx) => {
+    const ref = doc(categoriesCol(gid), id);
+    const snap = await tx.get(ref);
+    tx.update(ref, { ...data, budget: itemsTotal(snap.data()?.items) });
+  });
 }
+
+// Adds to or takes from a category's list, keeping its budget the list's total.
+function changeItems(gid, cid, change) {
+  return runTransaction(db, async (tx) => {
+    const ref = doc(categoriesCol(gid), cid);
+    const snap = await tx.get(ref);
+    if (!snap.exists()) throw new Error('That category was deleted.');
+    const items = change(snap.data().items || []);
+    tx.update(ref, { items, ...(snap.data().itemized ? { budget: itemsTotal(items) } : {}) });
+  });
+}
+export const addCategoryItem = (gid, cid, item) => changeItems(gid, cid, (items) => [...items, item]);
+export const removeCategoryItem = (gid, cid, id) => changeItems(gid, cid, (items) => items.filter((i) => i.id !== id));
+export const updateCategoryItem = (gid, cid, id, patch) =>
+  changeItems(gid, cid, (items) =>
+    items.map((i) => (i.id === id ? { ...i, ...(patch.name != null ? { name: patch.name.trim().slice(0, 40) } : {}), ...(patch.amount != null ? { amount: roundMoney(patch.amount) } : {}) } : i)),
+  );
 
 export function deleteCategory(gid, id) {
   return deleteDoc(doc(categoriesCol(gid), id));
 }
 
-export function addSpending(gid, uid, categoryId, amount, date) {
+// extra: { itemId, itemName } when it's an item from the category's list.
+export function addSpending(gid, uid, categoryId, amount, date, extra = {}) {
   return addDoc(transactionsCol(gid), {
+    ...extra,
     uid,
     categoryId,
     amount,
     createdAt: date ? Timestamp.fromDate(date) : Timestamp.now(),
+  });
+}
+
+// Move your own entry to another category (and item), e.g. an automatic one that landed in Flex.
+export function moveTransaction(gid, id, categoryId, item) {
+  return updateDoc(doc(transactionsCol(gid), id), {
+    categoryId,
+    itemId: item?.id || deleteField(),
+    itemName: item?.name || deleteField(),
+    autoFlex: deleteField(),
   });
 }
 

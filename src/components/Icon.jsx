@@ -17,6 +17,7 @@ const paths = {
   key: 'M14 10a4 4 0 1 1-1.2-2.8M13 10h8M18 10v3M21 10v2',
   users: 'M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM3 20a6 6 0 0 1 12 0M16 4.5a3.5 3.5 0 0 1 0 6.5M18 14a6 6 0 0 1 3 6',
   camera: 'M4 8h3l2-3h6l2 3h3v11H4zM12 16.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z',
+  grid: 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z',
   more: `${circle(5, 12, 1)}${circle(12, 12, 1)}${circle(19, 12, 1)}`,
   clock: `${circle(12, 12, 9)}M12 7v5l3 2`,
   pencil: 'M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4',

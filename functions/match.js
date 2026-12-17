@@ -1,12 +1,14 @@
 // Picks a category for a payment from a bank (Plaid) or Apple Pay. Shared by the app and the
 // Cloud Functions, so it has no imports.
 //
-// A payment is filed on its own only when the answer is clear:
-//   1. the person chose a category for this shop before ("Always use this"), or
-//   2. exactly one category fits best: its name is in the shop's name ("Coffee" ↔ "Corner Coffee"),
+// A payment goes to a category only when the answer is clear:
+//   1. the person moved this shop's payments there before ("Always put … there"), or
+//   2. an item in a list category (subscriptions, bills) is named in the shop's name
+//      ("Netflix" ↔ "NETFLIX.COM"); if two items fit, the one at this exact price wins, or
+//   3. exactly one category fits best: its name is in the shop's name ("Coffee" ↔ "Corner Coffee"),
 //      or it matches the bank's own category for the payment (Plaid's "FOOD_AND_DRINK_GROCERIES"
 //      fits a "Groceries" category better than a "Food" one).
-// Otherwise the app asks, and the best guesses come first.
+// Otherwise categoryId is null and the payment goes to Flex (the callers decide that).
 
 const STOP = new Set(['and', 'the', 'other', 'for', 'of', 'to', 'in', 'on', 'at', 'with', 'non']);
 
@@ -73,13 +75,48 @@ export function categoryHints(pfc) {
   };
 }
 
-// categories: [{ id, name, description? }] (Flex included as { id: 'flex', name: 'Flex' } if wanted)
-// memory: { [merchantKey]: categoryId } for this group
-// → { categoryId } when clear, or { categoryId: null, suggestions: [ids, best first] }
-export function matchCategory({ merchant, pfc, categories, memory = {} }) {
+// The item of a list category named in the shop's name, if exactly one fits.
+function matchItem(key, amount, categories) {
+  if (!key) return null;
+  const flat = key.replace(/ /g, '');
+  const hits = [];
+  for (const c of categories) {
+    if (!c.itemized) continue;
+    for (const item of c.items || []) {
+      const name = merchantKey(item.name);
+      if (name.length < 3) continue;
+      const named =
+        ` ${key} `.includes(` ${name} `) ||
+        (name.length > 4 && flat.includes(name.replace(/ /g, ''))) ||
+        (key.length > 3 && ` ${name} `.includes(` ${key} `));
+      if (named) hits.push({ c, item, exact: amount != null && Math.abs(Number(item.amount) - Number(amount)) < 0.005 });
+    }
+  }
+  const exact = hits.filter((h) => h.exact);
+  const pick = exact.length === 1 ? exact[0] : hits.length === 1 ? hits[0] : null;
+  if (pick) return { categoryId: pick.c.id, itemId: pick.item.id, itemName: pick.item.name };
+  // Several items, all in one category: that category, without an item.
+  if (hits.length && hits.every((h) => h.c.id === hits[0].c.id)) return { categoryId: hits[0].c.id };
+  return null;
+}
+
+// categories: [{ id, name, description?, itemized?, items? }]
+// memory: { [merchantKey]: categoryId or { c: categoryId, i: itemId } } for this group
+// → { categoryId, itemId?, itemName?, suggestions } — categoryId null when it isn't clear
+export function matchCategory({ merchant, pfc, categories, memory = {}, amount }) {
   const key = merchantKey(merchant);
   const known = key && memory[key];
-  if (known && categories.some((c) => c.id === known)) return { categoryId: known, suggestions: [] };
+  if (known) {
+    const cid = typeof known === 'string' ? known : known.c;
+    const cat = categories.find((c) => c.id === cid) || (cid === 'flex' ? { id: 'flex' } : null);
+    if (cat) {
+      const item = typeof known === 'object' && known.i ? (cat.items || []).find((it) => it.id === known.i) : null;
+      return { categoryId: cat.id, ...(item ? { itemId: item.id, itemName: item.name } : {}), suggestions: [] };
+    }
+  }
+
+  const item = matchItem(key, amount, categories);
+  if (item) return { ...item, suggestions: [] };
 
   const hints = categoryHints(pfc);
   const shop = words(merchant);

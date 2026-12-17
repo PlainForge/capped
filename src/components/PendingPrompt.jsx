@@ -10,7 +10,8 @@ import { friendlyError } from '../lib/util';
 import CategoryIcon from './CategoryIcon';
 import Sheet from './Sheet';
 
-// "Which category?" for payments from a bank or Apple Pay that didn't clearly match one.
+// "Which category?" for bank payments in another currency than the group's (the only ones asked
+// about; any other unclear payment goes to Flex).
 // It opens on its own when one is waiting. "Later" puts it away until a new one arrives or the
 // app is opened again; Profile → Automatic spending → Choose brings it back.
 

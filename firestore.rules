@@ -192,6 +192,11 @@ service cloud.firestore {
           && request.resource.data.uid == request.auth.uid
           && request.resource.data.amount is number
           && request.resource.data.createdAt is timestamp;
+        // Your own entry can move to another category (and list item): e.g. one that landed in Flex.
+        allow update: if isGroupMember(gid)
+          && resource.data.uid == request.auth.uid
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['categoryId', 'itemId', 'itemName', 'autoFlex'])
+          && request.resource.data.categoryId is string;
         // Only the host, and only to convert the amount to a new currency.
         allow update: if isGroupOwner(gid)
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['amount', 'fx'])

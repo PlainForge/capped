@@ -20,9 +20,11 @@ import Toast from '../components/Toast';
 import Loader from '../components/Loader';
 import DatePicker from '../components/DatePicker';
 import CategoryIcon from '../components/CategoryIcon';
-import CategoryHistory from '../components/CategoryHistory';
+import CategoryHistory, { usePaidItems } from '../components/CategoryHistory';
+import { useDialog } from '../components/Dialog';
 import MemberSpending from '../components/MemberSpending';
 import CategoryEditor from '../components/CategoryEditor';
+import CategoryPicker from '../components/CategoryPicker';
 
 const reducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
@@ -117,7 +119,7 @@ export default function Spend() {
           <Link className="nav-pill" to="/me" state={{ dir: 'left', from: location.pathname }} aria-label="Your profile and app settings">
             <Icon name="left" size={20} />
             <Avatar profile={profile} size={30} />
-            <span>Profile</span>
+            <span className="label-long">Profile</span>
           </Link>
         )}
         <button className="add-btn" aria-label="Add a category or a budget group" onClick={() => setAddOpen(true)}>
@@ -127,7 +129,10 @@ export default function Spend() {
           <span />
         ) : (
           <Link className="nav-pill" to={`/g/${group.id}/settings`} state={{ dir: 'right' }} aria-label="Group settings">
-            <span>Group settings</span>
+            <span>
+              <span className="label-long">Group settings</span>
+              <span className="label-short">Group</span>
+            </span>
             <Icon name="right" size={20} />
           </Link>
         )}
@@ -331,7 +336,9 @@ function SpendBody({ group, people, dateDisplay, onAddCategory }) {
   const ownCategories = useCategories(group.id);
   const { transactions } = usePeriodTransactions(group);
   const spentBy = useMemo(() => spendingByCategory(transactions), [transactions]);
+  const paidItems = usePaidItems(transactions);
   const categories = useMemo(() => withFlex(ownCategories, group), [ownCategories, group]);
+  const ask = useDialog();
   const bodyRef = useRef(null);
   const storeKey = `capped-cat-${group.id}`;
 
@@ -341,6 +348,8 @@ function SpendBody({ group, people, dateDisplay, onAddCategory }) {
   const [spendDate, setSpendDate] = useState(null); // null = today
   const [pickerOpen, setPickerOpen] = useState(false);
   const [historyId, setHistoryId] = useState(null);
+  const [pickerAllOpen, setPickerAllOpen] = useState(false);
+  const closePickerAll = useCallback(() => setPickerAllOpen(false), []);
   const closePicker = useCallback(() => setPickerOpen(false), []);
   const closeHistory = useCallback(() => setHistoryId(null), []);
   const { toast, show, hide } = useToast();
@@ -427,10 +436,35 @@ function SpendBody({ group, people, dateDisplay, onAddCategory }) {
 
   async function spend() {
     if (!value || busy) return;
-    setBusy(true);
     const typed = amount;
-    flyToCard(bodyRef.current, `−${formatMoney(value, currency)}`);
     setAmount('');
+    if (!(await record(value))) setAmount(typed);
+  }
+
+  // A category with a list: tap an item, confirm, and its set price is spent.
+  async function spendItem(item, chip) {
+    if (busy) return;
+    const price = roundMoney(item.amount);
+    const was = paidItems[item.id];
+    const left = roundMoney(remaining - price);
+    const sure = await ask({
+      title: `Spend on ${item.name}?`,
+      icon: 'receipt',
+      message: [
+        `${formatMoney(price, currency)} from ${cat.name}.`,
+        was ? `Already paid on ${was.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })} (${tf.current.toLowerCase()}).` : '',
+        left < 0 ? `This puts ${cat.name} ${formatMoney(-left, currency)} over.` : '',
+      ]
+        .filter(Boolean)
+        .join(' '),
+      confirmLabel: `Spend ${formatMoney(price, currency)}`,
+    });
+    if (sure) record(price, item, chip);
+  }
+
+  async function record(val, item, fromEl) {
+    setBusy(true);
+    flyToCard(bodyRef.current, `−${formatMoney(val, currency)}`, fromEl);
     try {
       let when;
       if (spendDate) {
@@ -439,18 +473,19 @@ function SpendBody({ group, people, dateDisplay, onAddCategory }) {
         when = new Date(spendDate);
         when.setHours(now.getHours(), now.getMinutes(), now.getSeconds());
       }
-      const ref = await addSpending(group.id, user.uid, cat.id, value, when);
+      const ref = await addSpending(group.id, user.uid, cat.id, val, when, item ? { itemId: item.id, itemName: item.name } : {});
       navigator.vibrate?.(12);
       show({
-        text: `${formatMoney(value, currency)} spent on ${cat.name}${
+        text: `${formatMoney(val, currency)} spent on ${item ? item.name : cat.name}${
           when ? ` (${when.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })})` : ''
         }`,
         actionLabel: 'Undo',
         undo: () => deleteTransaction(group.id, ref.id),
       });
+      return true;
     } catch (err) {
-      setAmount(typed);
       show({ text: friendlyError(err) });
+      return false;
     } finally {
       setBusy(false);
     }
@@ -474,6 +509,10 @@ function SpendBody({ group, people, dateDisplay, onAddCategory }) {
     <section className="spend-body" ref={bodyRef}>
       <div className="spend-main">
         {dateBar}
+        {cat.itemized ? (
+          <ItemChooser category={cat} paid={paidItems} currency={currency} busy={busy} onPick={spendItem} onAdd={() => setHistoryId(cat.id)} />
+        ) : (
+          <>
         <div className="amount-area">
           <button className="round-btn big" aria-label="Decrease amount" {...minus}>
             <Icon name="minus" size={28} />
@@ -496,6 +535,8 @@ function SpendBody({ group, people, dateDisplay, onAddCategory }) {
           </button>
         </div>
         <p className="amount-caption">{currency}</p>
+          </>
+        )}
 
         <CategoryCarousel
           categories={categories}
@@ -504,15 +545,38 @@ function SpendBody({ group, people, dateDisplay, onAddCategory }) {
           currency={currency}
           onSelect={selectCat}
           onOpen={(c) => setHistoryId(c.id)}
+          onAll={() => setPickerAllOpen(true)}
+        />
+        <CategoryPicker
+          open={pickerAllOpen}
+          onClose={closePickerAll}
+          categories={categories}
+          index={ci}
+          spentBy={spentBy}
+          currency={currency}
+          onPick={selectCat}
         />
 
         <div className="spend-action">
-          <p className={`after ${value && after < 0 ? 'over' : ''}`}>{afterText}</p>
-          <button className="btn primary spend-btn" disabled={!value || busy} onClick={spend}>
-            <span>{value ? `Spend ${formatMoney(value, currency)}` : 'Enter an amount'}</span>
-            {/* On tight screens the line above is hidden and shown inside the button instead. */}
-            {afterText && <small className="spend-btn-after" aria-hidden="true">{afterText}</small>}
-          </button>
+          {cat.itemized ? (
+            <>
+              <p className="after">{(cat.items || []).length ? 'Tap an item to spend its price' : ''}</p>
+              <button className="btn spend-btn list-btn" onClick={() => setHistoryId(cat.id)}>
+                <span>
+                  <Icon name="plus" size={20} /> Add to the list
+                </span>
+              </button>
+            </>
+          ) : (
+            <>
+              <p className={`after ${value && after < 0 ? 'over' : ''}`}>{afterText}</p>
+              <button className="btn primary spend-btn" disabled={!value || busy} onClick={spend}>
+                <span>{value ? `Spend ${formatMoney(value, currency)}` : 'Enter an amount'}</span>
+                {/* On tight screens the line above is hidden and shown inside the button instead. */}
+                {afterText && <small className="spend-btn-after" aria-hidden="true">{afterText}</small>}
+              </button>
+            </>
+          )}
         </div>
       </div>
 
@@ -624,8 +688,8 @@ function useFitAmount(ref, amount, symbol) {
 
 // After spending: the amount pops out of the number and arcs down onto the selected card, bounces
 // once, and the card gives a little bounce as it lands.
-function flyToCard(root, text) {
-  const from = root?.querySelector('.amount');
+function flyToCard(root, text, fromEl) {
+  const from = fromEl || root?.querySelector('.amount');
   const card = root?.querySelector('.cat-card.on');
   if (!from || !card) return;
   const bump = () => {
@@ -704,7 +768,50 @@ function useJumps(items, offsets) {
 
 // Category cards side by side: the chosen one is full size, its neighbours shrink at the edges.
 // The list goes round: after the last card comes the first again.
-function CategoryCarousel({ categories, index, spentBy, currency, onSelect, onOpen }) {
+// A list category's items, in place of the amount: tap one to spend its set price.
+function ItemChooser({ category, paid, currency, busy, onPick, onAdd }) {
+  const items = category.items || [];
+  if (!items.length) {
+    return (
+      <div className="item-strip empty">
+        <p className="muted">Nothing in {category.name}’s list yet.</p>
+        <button type="button" className="pill-btn" onClick={onAdd}>
+          <Icon name="plus" size={16} /> Add an item
+        </button>
+      </div>
+    );
+  }
+  return (
+    <div className="item-strip" role="group" aria-label={`${category.name}: tap an item to spend`} style={categoryVars(category)}>
+      {items.map((item) => {
+        const when = paid[item.id];
+        return (
+          <button
+            key={item.id}
+            type="button"
+            className={`item-chip ${when ? 'paid' : ''}`}
+            disabled={busy}
+            onClick={(e) => onPick(item, e.currentTarget)}
+          >
+            <span className="item-chip-name">{item.name}</span>
+            <span className="item-chip-price">{formatMoney(item.amount, currency)}</span>
+            <small>
+              {when ? (
+                <>
+                  <Icon name="check" size={12} /> Paid {when.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}
+                </>
+              ) : (
+                'Not paid yet'
+              )}
+            </small>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+function CategoryCarousel({ categories, index, spentBy, currency, onSelect, onOpen, onAll }) {
   const [drag, setDrag] = useState(0);
   const start = useRef(null);
   const moved = useRef(false);
@@ -807,11 +914,21 @@ function CategoryCarousel({ categories, index, spentBy, currency, onSelect, onOp
           <button className="icon-btn" aria-label="Previous category" onClick={() => onSelect(index - 1)}>
             <Icon name="left" />
           </button>
-          <div className="dots" aria-hidden="true">
-            {categories.map((c, i) => (
-              <span key={c.id} className={i === index ? 'on' : ''} />
-            ))}
-          </div>
+          {/* Opens the full list: quicker than swiping when there are many categories. */}
+          <button type="button" className="cat-all" aria-label={`All categories (${index + 1} of ${n})`} onClick={onAll}>
+            {n <= 7 ? (
+              <span className="dots" aria-hidden="true">
+                {categories.map((c, i) => (
+                  <span key={c.id} className={i === index ? 'on' : ''} />
+                ))}
+              </span>
+            ) : (
+              <span className="cat-all-count" aria-hidden="true">
+                {index + 1} of {n}
+              </span>
+            )}
+            <Icon name="grid" size={16} />
+          </button>
           <button className="icon-btn" aria-label="Next category" onClick={() => onSelect(index + 1)}>
             <Icon name="right" />
           </button>
@@ -918,7 +1035,8 @@ function TodayFeed({ transactions, categories, people, uid, currency, onOpen }) 
           </span>
           <small>
             {when?.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}
-            {t.merchant ? ` · ${t.merchant}` : ''}
+            {t.itemName ? ` · ${t.itemName}` : ''}
+            {t.merchant && t.merchant !== t.itemName ? ` · ${t.merchant}` : ''}
           </small>
         </span>
         <span className="today-amount">−{formatMoney(t.amount, currency)}</span>

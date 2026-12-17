@@ -6,6 +6,7 @@ import {
   arrayRemove,
   arrayUnion,
   deleteDoc,
+  deleteField,
   doc,
   getDoc,
   serverTimestamp,
@@ -170,6 +171,17 @@ describe('groups', () => {
     await assertSucceeds(updateDoc(doc(dbAs('bob'), 'groups', 'g1'), { archivedUntil: Timestamp.now() }));
     await assertFails(deleteDoc(ref('bob')));
     await assertSucceeds(deleteDoc(ref('alice')));
+  });
+
+  test('you can move your own entry to another category, and nothing else', async () => {
+    await createGroup('alice');
+    await joinBatch('bob', 'g1');
+    const ref = (uid) => doc(dbAs(uid), 'groups', 'g1', 'transactions', 'm1');
+    await assertSucceeds(setDoc(ref('bob'), { uid: 'bob', categoryId: 'flex', amount: 10, autoFlex: true, createdAt: Timestamp.now() }));
+    await assertSucceeds(updateDoc(ref('bob'), { categoryId: 'subs', itemId: 'n', itemName: 'Netflix', autoFlex: deleteField() }));
+    await assertFails(updateDoc(ref('bob'), { categoryId: 'c1', amount: 1 }));
+    await assertFails(updateDoc(ref('alice'), { categoryId: 'c1' })); // not hers (the host converts amounts only)
+    await assertFails(updateDoc(ref('carol'), { categoryId: 'c1' }));
   });
 
   test('only the host converts amounts to a new currency', async () => {

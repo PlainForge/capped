@@ -19,15 +19,15 @@ import { firebaseConfig, useEmulators } from '../config';
 import { transactionsCol } from './data';
 import { roundMoney } from './money';
 import { matchCategory } from '../../functions/match.js';
-import { merchantsRef, pendingCol } from './pending';
+import { merchantsRef } from './pending';
 
 // Automatic spending from Apple Pay.
 //
 // An iPhone Shortcuts automation ("When I tap any Wallet card") posts each payment's amount and
 // merchant to a private inbox: autoKeys/{key}/inbox. The key is a long random id that only the
 // person's own phone knows, so no password goes into the Shortcut. Whenever Capped is open it
-// turns waiting payments into spending in the chosen group and empties the inbox. When the shop
-// doesn't clearly belong to one category, the payment waits in users/{uid}/pending and the app asks.
+// turns waiting payments into spending in the chosen group and empties the inbox. A shop that
+// doesn't clearly belong to a category (or a list item) goes to Flex.
 
 const keysCol = collection(db, 'autoKeys');
 const inboxCol = (key) => collection(db, 'autoKeys', key, 'inbox');
@@ -107,30 +107,18 @@ async function takePayment(key, itemRef, uid, categories, memory) {
     const when = new Date(String(data.at || '').replace(' at ', ' '));
     const ok = when.getTime() > Date.now() - 400 * 864e5 && when.getTime() < Date.now() + 864e5;
     const at = Timestamp.fromDate(ok ? when : new Date());
-    const { categoryId, suggestions } = matchCategory({ merchant, categories, memory });
-    if (categoryId) {
-      tx.set(doc(transactionsCol(key.groupId), item.id), {
-        uid,
-        categoryId,
-        amount,
-        createdAt: at,
-        ...(merchant ? { merchant } : {}),
-        source: 'apple-pay',
-      });
-    } else {
-      tx.set(doc(pendingCol(uid), item.id), {
-        groupId: key.groupId,
-        amount,
-        currency: null,
-        merchant,
-        at,
-        source: 'apple-pay',
-        account: 'Apple Pay',
-        reason: suggestions.length ? 'several' : 'no-match',
-        suggestions,
-        createdAt: serverTimestamp(),
-      });
-    }
+    // Unclear: Flex (marked, so the app can offer to move it).
+    const match = matchCategory({ merchant, categories, memory, amount });
+    tx.set(doc(transactionsCol(key.groupId), item.id), {
+      uid,
+      categoryId: match.categoryId || 'flex',
+      amount,
+      createdAt: at,
+      ...(merchant ? { merchant } : {}),
+      ...(match.itemId ? { itemId: match.itemId, itemName: match.itemName } : {}),
+      ...(match.categoryId ? {} : { autoFlex: true }),
+      source: 'apple-pay',
+    });
   });
 }
 
